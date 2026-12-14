@@ -1,0 +1,698 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Guardias</title>
+<style>
+:root{--bg:#f3f5f4;--card:#fff;--ink:#1d2b2a;--mute:#5d6d6b;--line:#d5dcda;--accent:#1f5f5b;--accent-ink:#fff;--danger:#a63d2f;--soft:#e3eeec;
+  --c-feria:#d9f2dc;--c-finde:#9fd6a6;--c-fer:#cfe0fa;--c-fer-h:#6f8be0;--hoy:#e8b923}
+@media (prefers-color-scheme:dark){:root{--bg:#141a19;--card:#1c2423;--ink:#e6eeec;--mute:#93a5a2;--line:#2f3b3a;--accent:#5fb3ac;--accent-ink:#0d1716;--danger:#e57f70;--soft:#243231;
+  --c-feria:#274a2d;--c-finde:#336b3b;--c-fer:#26396b;--c-fer-h:#6f8be0;--hoy:#e8b923}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Segoe UI",system-ui,sans-serif}
+body.sinsesion header,body.sinsesion main{display:none}
+header{max-width:1100px;margin:0 auto;padding:22px 16px 6px;display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;justify-content:space-between}
+h1{margin:0;font-size:1.6rem;letter-spacing:-.01em}
+h2{margin:0 0 12px;font-size:1.1rem}
+summary{cursor:pointer;margin-bottom:12px}
+h3{margin:16px 0 6px;font-size:.98rem}
+main{max-width:1100px;margin:0 auto;padding:10px 16px 48px;display:grid;gap:16px}
+section,details,.tarjeta{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:18px}
+label{display:block;font-size:.85rem;color:var(--mute);margin-bottom:4px}
+input,select,textarea{width:100%;padding:8px 10px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink);font:inherit}
+button{padding:8px 14px;border:1px solid var(--accent);background:var(--accent);color:var(--accent-ink);border-radius:6px;font:inherit;cursor:pointer}
+button.ghost{background:transparent;color:var(--accent)}
+button.del{background:transparent;border-color:transparent;color:var(--danger);padding:4px 8px}
+button.mini{padding:2px 8px;background:transparent;color:var(--accent);border-color:var(--line)}
+button:disabled{opacity:.45;cursor:not-allowed}
+button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px solid var(--accent);outline-offset:1px}
+.bar{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.msg{min-height:1.3em;font-size:.88rem;color:var(--danger);margin-top:6px}
+.msg.ok{color:var(--accent)}
+.mute{color:var(--mute);font-size:.88rem}
+.sesion{display:flex;gap:10px;align-items:center;flex-wrap:wrap;font-size:.9rem;color:var(--mute)}
+.badge{display:inline-block;min-width:1.4em;padding:0 6px;border-radius:99px;background:var(--danger);color:#fff;font-size:.78rem;text-align:center;margin-left:4px}
+.badge[hidden]{display:none}
+.tag{display:inline-block;padding:1px 8px;border-radius:99px;background:var(--soft);font-size:.78rem;color:var(--ink)}
+#login{position:fixed;inset:0;display:none;align-items:center;justify-content:center;background:var(--bg);z-index:100;padding:16px}
+body.sinsesion #login{display:flex}
+.tarjeta{width:100%;max-width:380px}
+.field{margin-bottom:12px}
+.toolbar{display:grid;grid-template-columns:110px auto 1fr;gap:12px;align-items:end}
+.sem{display:flex;gap:0}
+.sem button{border-radius:0;background:transparent;color:var(--accent)}
+.sem button:first-child{border-radius:6px 0 0 6px}.sem button:last-child{border-radius:0 6px 6px 0}
+.sem button[aria-pressed="true"]{background:var(--accent);color:var(--accent-ink)}
+.acciones{display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end;align-items:center}
+.estado{padding:8px 12px;border-radius:6px;font-size:.92rem;border:1px solid var(--line);background:var(--soft)}
+.estado.borrador{border-color:#d8a200;background:rgba(232,185,35,.16)}
+.leyenda{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:.84rem;color:var(--mute)}
+.leyenda i{display:inline-block;width:14px;height:14px;border-radius:3px;margin-right:5px;vertical-align:-2px;border:1px solid var(--line)}
+.wrap{overflow:auto;max-height:70vh;border:1px solid var(--line);border-radius:6px}
+table{border-collapse:separate;border-spacing:0;width:100%;font-size:.93rem}
+th,td{padding:6px 10px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+thead th{position:sticky;top:0;z-index:2;background:var(--soft);box-shadow:inset 0 -2px 0 var(--line);white-space:nowrap}
+td.fe{white-space:nowrap}
+tr.feria td{background:var(--c-feria)}
+tr.finde td{background:var(--c-finde)}
+tr.feriado td{background:var(--c-fer)}
+tr.finde.feriado td:first-child,tr.feriado td:first-child{box-shadow:inset 5px 0 0 var(--c-fer-h)}
+tr.hoy td{border-top:2px solid var(--hoy);border-bottom:2px solid var(--hoy)}
+td.yo b,.yo b{text-decoration:underline}
+.fname{display:block;font-size:.76rem;color:var(--mute)}
+td.obs{max-width:300px;font-size:.88rem}
+td.ic{font-size:.86rem}
+.vacio{padding:26px;text-align:center;color:var(--mute)}
+.modal{position:fixed;inset:0;z-index:50;background:rgba(0,0,0,.5);display:flex;align-items:flex-start;justify-content:center;padding:4vh 16px;overflow:auto}
+.modal[hidden]{display:none}
+.modal-card{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:20px;width:100%;max-width:560px}
+.modal-top{display:flex;justify-content:space-between;align-items:center;margin-bottom:12px}
+.modal-top h2{margin:0}
+.lista{display:grid;gap:6px;max-height:34vh;overflow:auto;border:1px solid var(--line);border-radius:6px;padding:8px}
+.lista label{display:flex;gap:8px;align-items:center;margin:0;color:var(--ink);font-size:.95rem}
+.lista input{width:auto}
+.item{display:flex;gap:6px;align-items:center;margin-bottom:6px}
+.item select{flex:1;min-width:0}
+.item .n{width:1.6em;color:var(--mute);text-align:right}
+.noti{border:1px solid var(--line);border-radius:6px;padding:10px;margin-bottom:8px}
+.noti.nueva{border-color:var(--accent)}
+.noti .bar{margin-top:8px}
+main>*{min-width:0}
+@media (max-width:700px){.toolbar{grid-template-columns:minmax(0,1fr)}.acciones{justify-content:flex-start}.acciones button{flex:1 1 auto}}
+@media print{body{background:#fff}header .sesion,.toolbar,#panelAdmin,.leyenda .nop,.acciones,button,.modal,#estadoSem{display:none!important}.wrap{max-height:none;overflow:visible;border:0}
+  tr.feria td,tr.finde td,tr.feriado td{-webkit-print-color-adjust:exact;print-color-adjust:exact}}
+</style>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script>
+window.addEventListener("error", function(e){ var m=document.getElementById("loginMsg"); if(m) m.textContent="Error en la aplicación: "+e.message; });
+window.addEventListener("unhandledrejection", function(e){ var m=document.getElementById("loginMsg"); if(m) m.textContent="Error en la aplicación: "+(e.reason&&e.reason.message?e.reason.message:e.reason); });
+</script>
+</head>
+<body class="sinsesion">
+
+<div id="login">
+  <div class="tarjeta">
+    <h1>Guardias</h1>
+    <p class="msg" id="loginMsg" role="alert"></p>
+    <form id="formLogin" onsubmit="return false">
+      <div class="field"><label for="lEmail">Correo electrónico</label><input type="email" id="lEmail" autocomplete="username" required></div>
+      <div class="field"><label for="lPass">Contraseña</label><input type="password" id="lPass" autocomplete="current-password" required></div>
+      <button type="submit">Ingresar</button>
+    </form>
+  </div>
+</div>
+
+<header>
+  <h1>Guardias</h1>
+  <div class="sesion">
+    <span id="quien"></span><span id="rolTag" class="tag" hidden></span>
+    <button class="ghost" id="btnNoti" aria-label="Notificaciones">🔔 Notificaciones<span class="badge" id="badge" hidden>0</span></button>
+    <button class="ghost" id="btnInter" hidden>⇄ Intercambio</button>
+    <button class="ghost" id="btnSalir">Salir</button>
+  </div>
+</header>
+
+<main>
+  <section>
+    <div class="toolbar">
+      <div><label for="selAnio">Año</label><select id="selAnio"></select></div>
+      <div><label id="lSem">Semestre</label>
+        <div class="sem" role="group" aria-labelledby="lSem"><button id="s1" aria-pressed="true">1.º semestre</button><button id="s2" aria-pressed="false">2.º semestre</button></div></div>
+      <div class="acciones">
+        <label style="display:flex;gap:6px;align-items:center;margin:0" id="lMias" hidden><input type="checkbox" id="soloMias" style="width:auto"> Solo mis guardias</label>
+        <button class="ghost" id="btnHoy">Ir a hoy</button>
+        <button class="ghost" id="btnCsv">Descargar CSV</button>
+        <button class="ghost" id="btnImp">Imprimir</button>
+      </div>
+    </div>
+    <div class="estado" id="estadoSem" style="margin-top:12px"></div>
+  </section>
+
+
+  <section>
+    <div class="leyenda" style="margin-bottom:10px">
+      <span><i style="background:var(--c-feria)"></i>Feria (ordinaria y extraordinaria)</span>
+      <span><i style="background:var(--c-fer)"></i>Feriado</span>
+      <span><i style="background:var(--c-finde)"></i>Viernes, sábado y domingo</span>
+    </div>
+    <div class="wrap" id="wrapTabla"><table id="tabla"><thead><tr id="encab"></tr></thead><tbody id="cuerpo"></tbody></table></div>
+  </section>
+
+  <details id="panelAdmin" hidden>
+    <summary><h2 style="display:inline">Proyección y confirmación</h2></summary>
+    <div id="cfgBox">
+      <h3>Empleados: grupos de a dos <span class="mute">(el primer grupo inicia el año; después siguen en el orden indicado, de lunes a domingo)</span></h3>
+      <div id="cfgGrupos"></div>
+      <button class="ghost" id="gAdd">+ Agregar grupo</button>
+      <h3>Funcionarios: orden de la semana <span class="mute">(lunes y martes uno, miércoles y jueves el siguiente, y así cíclicamente)</span></h3>
+      <div id="cfgSemana"></div>
+      <h3>Funcionarios: orden de los fines de semana <span class="mute">(viernes, sábado y domingo)</span></h3>
+      <div id="cfgFinde"></div>
+      <button class="ghost" id="btnCopiar">Usar el mismo orden que la semana</button>
+    </div>
+    <div class="bar" style="margin-top:16px">
+      <button id="btnProyectar">Proyección automática</button>
+      <button id="btnConfirmar">Confirmar listado</button>
+      <button class="ghost" id="btnReabrir">Volver a borrador</button>
+    </div>
+    <div class="msg" id="msgAdm" role="status"></div>
+    <p class="mute">Después de proyectar, usá el botón “Editar” de cada día para cambiar personas (la observación es obligatoria). El listado solo lo ven los demás usuarios cuando lo confirmás.</p>
+  </details>
+</main>
+
+<div class="modal" id="mDia" hidden>
+  <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="mDiaT">
+    <div class="modal-top"><h2 id="mDiaT">Editar día</h2><button class="del" data-cerrar aria-label="Cerrar">✕</button></div>
+    <div class="field"><label for="dF">Funcionario</label><select id="dF"></select></div>
+    <div class="row" style="display:grid;grid-template-columns:1fr 1fr;gap:12px">
+      <div class="field"><label for="dE1">Empleado 1</label><select id="dE1"></select></div>
+      <div class="field"><label for="dE2">Empleado 2</label><select id="dE2"></select></div>
+    </div>
+    <div class="field" id="dObsPrev"></div>
+    <div class="field"><label for="dObs">Observación (obligatoria para registrar el cambio)</label><textarea id="dObs" rows="3"></textarea></div>
+    <div class="msg" id="dMsg" role="alert"></div>
+    <div class="bar"><button id="dGuardar">Guardar cambio</button><button class="ghost" data-cerrar>Cancelar</button></div>
+  </div>
+</div>
+
+<div class="modal" id="mInter" hidden>
+  <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="mInterT">
+    <div class="modal-top"><h2 id="mInterT">Solicitar intercambio</h2><button class="del" data-cerrar aria-label="Cerrar">✕</button></div>
+    <p class="mute" id="iInfo"></p>
+    <div class="field"><label>Mis próximas guardias (marcá las que querés cambiar)</label><div class="lista" id="iDias"></div></div>
+    <div class="field"><label for="iDest">Pedir el cambio a</label><select id="iDest"></select></div>
+    <div class="msg" id="iMsg" role="alert"></div>
+    <div class="bar"><button id="iEnviar">Enviar solicitud</button><button class="ghost" data-cerrar>Cancelar</button></div>
+  </div>
+</div>
+
+<div class="modal" id="mNoti" hidden>
+  <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="mNotiT">
+    <div class="modal-top"><h2 id="mNotiT">Notificaciones</h2><button class="del" data-cerrar aria-label="Cerrar">✕</button></div>
+    <div id="notiCuerpo"></div>
+    <div class="msg" id="nMsg" role="alert"></div>
+  </div>
+</div>
+
+<script>
+/* ===== Configuración: completar con los datos del proyecto de Supabase ===== */
+const SUPABASE_URL = "https://nohiqhfgunxooslpizmt.supabase.co";
+const SUPABASE_KEY = "sb_publishable_E_8UgdFze_UmhsVR_11kEQ__9LQ3Wdf";
+
+/*==PURO-INICIO==*/
+const DIAS = ["lunes","martes","miércoles","jueves","viernes","sábado","domingo"];
+const pad = n => String(n).padStart(2, "0");
+const isoDe = d => `${d.getUTCFullYear()}-${pad(d.getUTCMonth()+1)}-${pad(d.getUTCDate())}`;
+const utc = s => new Date(s + "T00:00:00Z");
+const dow = s => (utc(s).getUTCDay() + 6) % 7;                 // 0 = lunes … 6 = domingo
+const fmtCorta = s => { const [y,m,d] = s.split("-"); return `${d}/${m}/${y.slice(2)}`; };
+const apellido = n => String(n || "").split(",")[0].trim();
+function rangoSemestre(anio, sem){
+  return sem === 1 ? [`${anio}-01-01`, `${anio}-06-30`] : [`${anio}-07-01`, `${anio}-12-31`];
+}
+function diasRango(desde, hasta){
+  const out = []; const d = utc(desde); const fin = utc(hasta);
+  for(; d <= fin; d.setUTCDate(d.getUTCDate() + 1)) out.push(isoDe(d));
+  return out;
+}
+/* Proyección automática del semestre.
+   cfg = { grupos: [[idEmp, idEmp], …], semana: [idFunc, …], finde: [idFunc, …] }
+   Todo se cuenta desde el 1.º de enero del año para que el 2.º semestre continúe el ciclo del 1.º.
+   - Empleados: cada grupo cubre de lunes a domingo; el 1.º de enero (cualquier día que sea) inicia el primer grupo
+     y el lunes siguiente pasa al próximo.
+   - Funcionarios, semana: bloques lunes-martes y miércoles-jueves, cada uno con el funcionario siguiente del orden.
+   - Funcionarios, fin de semana: viernes a domingo, un funcionario por fin de semana según el orden de fines de semana. */
+function proyectar(anio, sem, cfg){
+  const [d1, d2] = rangoSemestre(anio, sem);
+  const filas = [];
+  let semanaIdx = 0, bloque = -1, finde = -1;
+  diasRango(`${anio}-01-01`, d2).forEach((f, i) => {
+    const w = dow(f);
+    if(i > 0 && w === 0) semanaIdx++;
+    let func;
+    if(w <= 3){
+      if(bloque === -1 || w === 0 || w === 2) bloque++;
+      func = cfg.semana[bloque % cfg.semana.length];
+    }else{
+      if(finde === -1 || w === 4) finde++;
+      func = cfg.finde[finde % cfg.finde.length];
+    }
+    if(f < d1) return;
+    const g = cfg.grupos[semanaIdx % cfg.grupos.length];
+    filas.push({ fecha: f, puesto: "F", agente_id: func });
+    filas.push({ fecha: f, puesto: "E1", agente_id: g[0] });
+    filas.push({ fecha: f, puesto: "E2", agente_id: g[1] });
+  });
+  return filas;
+}
+function validarConfig(cfg, porId){
+  const e = [];
+  if(!cfg.grupos.length) e.push("Cargá al menos un grupo de empleados.");
+  cfg.grupos.forEach((g, i) => {
+    if(!g[0] || !g[1]) e.push(`El grupo ${i+1} necesita dos empleados.`);
+    else if(g[0] === g[1]) e.push(`El grupo ${i+1} tiene el mismo empleado dos veces.`);
+    g.forEach(id => { if(id && porId[id] && porId[id].categoria !== "empleado") e.push(`En el grupo ${i+1} hay alguien que no es empleado.`); });
+  });
+  if(!cfg.semana.length) e.push("Cargá el orden de funcionarios de la semana.");
+  if(!cfg.finde.length) e.push("Cargá el orden de funcionarios de los fines de semana.");
+  if(new Set(cfg.semana).size !== cfg.semana.length) e.push("El orden de la semana repite funcionarios.");
+  if(new Set(cfg.finde).size !== cfg.finde.length) e.push("El orden de fines de semana repite funcionarios.");
+  return e;
+}
+/* Clase de color de un día. Fin de semana (vie-dom) > feriado > feria. */
+function claseDia(f, feriados, feriaExt){
+  const [y, m] = f.split("-").map(Number), w = dow(f);
+  const x = feriaExt[y];
+  const feria = m === 1 || (x && f >= x.desde && f <= x.hasta);
+  const c = [];
+  if(w >= 4) c.push("finde"); else if(feriados[f]) c.push("feriado"); else if(feria) c.push("feria");
+  if(w >= 4 && feriados[f]) c.push("feriado");
+  return c.join(" ");
+}
+/*==PURO-FIN==*/
+
+const $ = id => document.getElementById(id);
+const esc = s => String(s == null ? "" : s).replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const hoyISO = () => { const d = new Date(); return `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`; };
+const nombreSem = s => s === 1 ? "1.º semestre" : "2.º semestre";
+
+let sb = null, errorConfig = "";
+try{
+  let url = SUPABASE_URL.trim().replace(/\/+$/, "").replace(/\/rest\/v1$/, "");
+  if(!/^https:\/\/[^\s/]+$/.test(url)) throw new Error("la URL de Supabase no es válida");
+  if(!window.supabase) throw new Error("no se pudo cargar la librería de Supabase");
+  sb = window.supabase.createClient(url, SUPABASE_KEY.trim());
+}catch(e){ errorConfig = e.message; }
+const sinConfig = () => !sb || SUPABASE_URL.includes("TU-PROYECTO");
+const msgConfig = () => errorConfig ? "Error de configuración: " + errorConfig + ". Revisá SUPABASE_URL y SUPABASE_KEY en index.html." : "Falta configurar SUPABASE_URL y SUPABASE_KEY en index.html.";
+
+/* ===== Estado ===== */
+const S = {
+  user: null, perfil: null, agentes: [], porId: {}, periodos: [], guardias: {}, dias: {}, feriados: {}, feriaExt: {},
+  interc: [], intDias: {}, cfg: null, anio: 2027, sem: 1, mi: null
+};
+const E = { grupos: [], semana: [], finde: [], sucio: false };
+let saliendo = false;
+
+async function traer(consulta){
+  const out = [], paso = 1000;
+  for(let d = 0; ; d += paso){
+    const { data, error } = await consulta().range(d, d + paso - 1);
+    if(error) throw new Error(error.message);
+    out.push(...data);
+    if(data.length < paso) break;
+  }
+  return out;
+}
+const esAdmin = () => !!(S.perfil && S.perfil.rol === "admin");
+const puedeProy = () => !!(S.perfil && S.perfil.rol === "admin" && S.perfil.puede_proyectar);
+const periodo = (a, s) => S.periodos.find(p => p.anio === a && p.semestre === s) || null;
+const nombreDe = id => (S.porId[id] ? S.porId[id].nombre : "—");
+const apeDe = id => apellido(nombreDe(id));
+
+async function cargar(){
+  const a = S.anio, d1 = `${a}-01-01`, d2 = `${a}-12-31`;
+  const [ag, per, fer, fx, gu, gd, ic, idd] = await Promise.all([
+    traer(() => sb.from("agentes").select("id,nombre,sector,categoria,activo").order("nombre")),
+    traer(() => sb.from("guardias_periodos").select("*").order("anio")),
+    traer(() => sb.from("feriados").select("fecha,nombre").order("fecha")),
+    traer(() => sb.from("feria_extraordinaria").select("*").order("anio")),
+    traer(() => sb.from("guardias").select("fecha,puesto,agente_id").gte("fecha", d1).lte("fecha", d2).order("fecha")),
+    traer(() => sb.from("guardias_dias").select("fecha,obs").gte("fecha", d1).lte("fecha", d2).order("fecha")),
+    traer(() => sb.from("intercambios").select("*").order("creado_en")),
+    traer(() => sb.from("intercambio_dias").select("*").order("fecha"))
+  ]);
+  S.agentes = ag; S.porId = {}; ag.forEach(x => S.porId[x.id] = x);
+  S.periodos = per;
+  S.feriados = {}; fer.forEach(f => S.feriados[f.fecha] = f.nombre);
+  S.feriaExt = {}; fx.forEach(f => S.feriaExt[f.anio] = { desde: f.desde, hasta: f.hasta });
+  S.guardias = {}; gu.forEach(g => { (S.guardias[g.fecha] = S.guardias[g.fecha] || {})[g.puesto] = g.agente_id; });
+  S.dias = {}; gd.forEach(g => S.dias[g.fecha] = g.obs);
+  S.interc = ic; S.intDias = {}; idd.forEach(x => (S.intDias[x.intercambio_id] = S.intDias[x.intercambio_id] || []).push(x.fecha));
+  S.mi = S.perfil ? S.perfil.agente_id : null;
+  if(puedeProy()){
+    const { data } = await sb.from("guardias_config").select("*").eq("anio", a).maybeSingle();
+    S.cfg = data || null;
+    if(!E.sucio) cargarEditor();
+  }
+}
+function cargarEditor(){
+  const c = S.cfg;
+  E.grupos = c ? (c.grupos || []).map(g => [ (g.emp || [])[0] || "", (g.emp || [])[1] || "" ]) : [];
+  E.semana = c ? [...(c.orden_semana || [])] : [];
+  E.finde = c ? [...(c.orden_finde || [])] : [];
+}
+
+/* ===== Reporte ===== */
+function intercambiosPorFecha(){
+  const m = {};
+  S.interc.filter(i => i.estado === "aceptado").forEach(i => {
+    (S.intDias[i.id] || []).forEach(f => {
+      (m[f] = m[f] || []).push(`solicitado: ${apeDe(i.solicitante)} - aceptado: ${apeDe(i.destinatario)}`);
+    });
+  });
+  return m;
+}
+function visibles(){ // fechas del semestre seleccionado
+  const [d1, d2] = rangoSemestre(S.anio, S.sem);
+  return diasRango(d1, d2);
+}
+function pintarTabla(){
+  const cols = ["Fecha","Día","Funcionario","Empleados","Observación inicial","Intercambios"];
+  $("encab").innerHTML = cols.map(c => `<th>${c}</th>`).join("") + (esAdmin() ? "<th></th>" : "");
+  const per = periodo(S.anio, S.sem);
+  const cuerpo = $("cuerpo");
+  if(!per){
+    cuerpo.innerHTML = `<tr><td colspan="7" class="vacio">${esAdmin() ? "Este semestre todavía no fue proyectado." : "El listado de este semestre todavía no está disponible."}</td></tr>`;
+    return;
+  }
+  const ic = intercambiosPorFecha(), hoy = hoyISO();
+  const solo = $("soloMias").checked && S.mi;
+  let html = "";
+  visibles().forEach(f => {
+    const g = S.guardias[f] || {};
+    if(solo && ![g.F, g.E1, g.E2].includes(S.mi)) return;
+    const w = dow(f);
+    const cl = claseDia(f, S.feriados, S.feriaExt) + (f === hoy ? " hoy" : "");
+    const yo = id => id && id === S.mi ? ' class="yo"' : "";
+    const nm = id => id ? `<span${yo(id)}>${id === S.mi ? "<b>" + esc(apeDe(id)) + "</b>" : esc(apeDe(id))}</span>` : "—";
+    const emp = [g.E1, g.E2].filter(Boolean).map(nm).join(" - ") || "—";
+    html += `<tr id="f-${f}" class="${cl}" data-f="${f}">` +
+      `<td class="fe">${fmtCorta(f)}</td>` +
+      `<td>${DIAS[w]}${S.feriados[f] ? `<span class="fname">${esc(S.feriados[f])}</span>` : ""}</td>` +
+      `<td>${nm(g.F)}</td><td>${emp}</td>` +
+      `<td class="obs">${esc(S.dias[f] || "")}</td>` +
+      `<td class="ic">${(ic[f] || []).map(esc).join("<br>")}</td>` +
+      (esAdmin() ? `<td><button class="mini" data-edit="${f}">Editar</button></td>` : "") + `</tr>`;
+  });
+  cuerpo.innerHTML = html || `<tr><td colspan="7" class="vacio">No tenés guardias en este semestre.</td></tr>`;
+}
+function pintarEstado(){
+  const per = periodo(S.anio, S.sem), el = $("estadoSem");
+  el.className = "estado";
+  if(!per){ el.textContent = `${nombreSem(S.sem)} ${S.anio}: sin proyectar.`; return; }
+  if(per.estado === "confirmado"){ el.textContent = `${nombreSem(S.sem)} ${S.anio}: listado confirmado.`; return; }
+  el.className = "estado borrador";
+  el.textContent = `${nombreSem(S.sem)} ${S.anio}: BORRADOR. Solo lo ven los usuarios con permiso de edición hasta que se confirme.`;
+}
+
+/* ===== Panel de proyección (solo administradores) ===== */
+function motivoNoProyectar(){
+  if(!puedeProy()) return "No tenés permiso para proyectar.";
+  const p = periodo(S.anio, S.sem);
+  if(p && p.estado === "confirmado") return "Este semestre está confirmado. Volvelo a borrador para poder regenerarlo.";
+  if(!(S.anio === 2027 && S.sem === 1)){
+    const [a, s] = S.sem === 2 ? [S.anio, 1] : [S.anio - 1, 2];
+    const q = periodo(a, s);
+    if(!q || q.estado !== "confirmado") return `Se habilita cuando esté confirmado el ${s === 1 ? "1.er" : "2.º"} semestre de ${a}.`;
+  }
+  return "";
+}
+function opcionesAg(cat, sel, extra){
+  const lista = S.agentes.filter(a => a.categoria === cat && (a.activo || a.id === sel));
+  return `<option value="">— elegir —</option>` + lista.map(a => `<option value="${a.id}"${a.id === sel ? " selected" : ""}>${esc(a.nombre)}</option>`).join("");
+}
+function pintarEditor(){
+  $("cfgGrupos").innerHTML = E.grupos.length ? E.grupos.map((g, i) =>
+    `<div class="item"><span class="n">${i+1}.</span>
+      <select data-g="${i}" data-p="0" aria-label="Grupo ${i+1}, empleado 1">${opcionesAg("empleado", g[0])}</select>
+      <select data-g="${i}" data-p="1" aria-label="Grupo ${i+1}, empleado 2">${opcionesAg("empleado", g[1])}</select>
+      <button class="mini" data-gup="${i}" aria-label="Subir">▲</button><button class="mini" data-gdn="${i}" aria-label="Bajar">▼</button><button class="del" data-gdel="${i}" aria-label="Quitar">✕</button>
+      ${i === 0 ? '<span class="tag">inicia el año</span>' : ""}</div>`).join("") : `<p class="mute">Todavía no hay grupos.</p>`;
+  [["semana","cfgSemana"],["finde","cfgFinde"]].forEach(([k, el]) => {
+    const l = E[k];
+    $(el).innerHTML = l.map((id, i) =>
+      `<div class="item"><span class="n">${i+1}.</span><select data-l="${k}" data-i="${i}" aria-label="Posición ${i+1}">${opcionesAg("funcionario", id)}</select>
+       <button class="mini" data-lup="${k}:${i}" aria-label="Subir">▲</button><button class="mini" data-ldn="${k}:${i}" aria-label="Bajar">▼</button><button class="del" data-ldel="${k}:${i}" aria-label="Quitar">✕</button></div>`).join("")
+      + `<button class="ghost" data-ladd="${k}">+ Agregar funcionario</button>`;
+  });
+}
+let claveAdm = "";
+function pintarBotonesAdm(){
+  $("panelAdmin").hidden = !esAdmin();
+  const pp = periodo(S.anio, S.sem), k = `${S.anio}-${S.sem}-${pp ? pp.estado : "-"}`;
+  if(k !== claveAdm){ claveAdm = k; $("panelAdmin").open = !pp || pp.estado === "proyectado"; }
+  if(!esAdmin()) return;
+  $("cfgBox").hidden = !puedeProy();
+  ["btnProyectar","btnConfirmar","btnReabrir"].forEach(id => $(id).hidden = !puedeProy());
+  if(!puedeProy()){ $("msgAdm").textContent = ""; return; }
+  const per = periodo(S.anio, S.sem), why = motivoNoProyectar();
+  $("btnProyectar").textContent = `Proyección automática ${nombreSem(S.sem)} ${S.anio}`;
+  $("btnProyectar").disabled = !!why; $("btnProyectar").title = why;
+  $("btnConfirmar").disabled = !(per && per.estado === "proyectado");
+  $("btnReabrir").disabled = !(per && per.estado === "confirmado");
+  $("msgAdm").className = "msg"; $("msgAdm").textContent = why && !(per && per.estado === "confirmado") ? why : "";
+  pintarEditor();
+}
+
+function mover(arr, i, d){ const j = i + d; if(j < 0 || j >= arr.length) return; [arr[i], arr[j]] = [arr[j], arr[i]]; }
+$("panelAdmin").addEventListener("change", e => {
+  const t = e.target;
+  if(t.dataset.g !== undefined) E.grupos[+t.dataset.g][+t.dataset.p] = t.value;
+  else if(t.dataset.l) E[t.dataset.l][+t.dataset.i] = t.value;
+  else return;
+  E.sucio = true;
+});
+$("panelAdmin").addEventListener("click", e => {
+  const b = e.target.closest("button"); if(!b) return;
+  const d = b.dataset; let cambio = true;
+  if(b.id === "gAdd") E.grupos.push(["", ""]);
+  else if(d.gup !== undefined) mover(E.grupos, +d.gup, -1);
+  else if(d.gdn !== undefined) mover(E.grupos, +d.gdn, 1);
+  else if(d.gdel !== undefined) E.grupos.splice(+d.gdel, 1);
+  else if(d.ladd) E[d.ladd].push("");
+  else if(d.lup){ const [k, i] = d.lup.split(":"); mover(E[k], +i, -1); }
+  else if(d.ldn){ const [k, i] = d.ldn.split(":"); mover(E[k], +i, 1); }
+  else if(d.ldel){ const [k, i] = d.ldel.split(":"); E[k].splice(+i, 1); }
+  else if(b.id === "btnCopiar") E.finde = [...E.semana];
+  else cambio = false;
+  if(cambio){ E.sucio = true; pintarEditor(); }
+});
+
+function cfgActual(){ return { grupos: E.grupos.map(g => [g[0], g[1]]), semana: E.semana.filter(Boolean), finde: E.finde.filter(Boolean) }; }
+$("btnProyectar").onclick = async () => {
+  const m = $("msgAdm"); m.className = "msg";
+  const why = motivoNoProyectar(); if(why){ m.textContent = why; return; }
+  if(E.semana.some(x => !x) || E.finde.some(x => !x)){ m.textContent = "Hay posiciones sin completar en el orden de funcionarios."; return; }
+  const cfg = cfgActual(), errs = validarConfig(cfg, S.porId);
+  if(errs.length){ m.textContent = errs.join(" "); return; }
+  const per = periodo(S.anio, S.sem);
+  if(per && !confirm("Ya existe un borrador de este semestre. Si proyectás de nuevo se reemplaza y se pierden los cambios manuales y observaciones. ¿Continuar?")) return;
+  const filas = proyectar(S.anio, S.sem, cfg);
+  m.textContent = "Proyectando…";
+  const { error } = await sb.rpc("guardias_proyectar", { p_anio: S.anio, p_semestre: S.sem, p_filas: filas,
+    p_config: { grupos: cfg.grupos.map(g => ({ emp: g })), orden_semana: cfg.semana, orden_finde: cfg.finde } });
+  if(error){ m.textContent = "No se pudo proyectar: " + error.message; return; }
+  E.sucio = false; await refrescar();
+  $("msgAdm").className = "msg ok"; $("msgAdm").textContent = "Proyección generada. Revisá el listado, hacé los cambios necesarios y confirmalo.";
+};
+$("btnConfirmar").onclick = async () => {
+  if(!confirm(`Al confirmar, todos los usuarios van a ver el listado del ${nombreSem(S.sem)} ${S.anio}. ¿Confirmar?`)) return;
+  const { error } = await sb.rpc("guardias_confirmar", { p_anio: S.anio, p_semestre: S.sem });
+  if(error){ $("msgAdm").className = "msg"; $("msgAdm").textContent = error.message; return; }
+  await refrescar();
+  $("msgAdm").className = "msg ok"; $("msgAdm").textContent = "Listado confirmado.";
+};
+$("btnReabrir").onclick = async () => {
+  if(!confirm("El listado deja de ser visible para los demás usuarios hasta que se confirme de nuevo. ¿Volver a borrador?")) return;
+  const { error } = await sb.rpc("guardias_reabrir", { p_anio: S.anio, p_semestre: S.sem });
+  if(error){ $("msgAdm").className = "msg"; $("msgAdm").textContent = error.message; return; }
+  await refrescar();
+};
+
+/* ===== Edición de un día ===== */
+let diaEdit = null;
+function abrirDia(f){
+  diaEdit = f; const g = S.guardias[f] || {};
+  $("mDiaT").textContent = `${DIAS[dow(f)]} ${fmtCorta(f)}`;
+  $("dF").innerHTML = opcionesAg("funcionario", g.F).replace(`<option value="">— elegir —</option>`, "");
+  $("dE1").innerHTML = opcionesAg("empleado", g.E1).replace(`<option value="">— elegir —</option>`, "");
+  $("dE2").innerHTML = opcionesAg("empleado", g.E2).replace(`<option value="">— elegir —</option>`, "");
+  $("dObsPrev").innerHTML = S.dias[f] ? `<label>Observaciones anteriores</label><div class="mute">${esc(S.dias[f])}</div>` : "";
+  $("dObs").value = ""; $("dMsg").textContent = ""; $("mDia").hidden = false; $("dObs").focus();
+}
+$("cuerpo").addEventListener("click", e => { const b = e.target.closest("[data-edit]"); if(b) abrirDia(b.dataset.edit); });
+$("dGuardar").onclick = async () => {
+  const m = $("dMsg"), obs = $("dObs").value.trim();
+  if(!obs){ m.textContent = "Completá la observación para registrar el cambio."; return; }
+  if($("dE1").value === $("dE2").value){ m.textContent = "Los dos empleados deben ser distintos."; return; }
+  m.textContent = "Guardando…";
+  const { error } = await sb.rpc("guardias_modificar_dia", { p_fecha: diaEdit, p_f: $("dF").value, p_e1: $("dE1").value, p_e2: $("dE2").value, p_obs: obs });
+  if(error){ m.textContent = "No se pudo guardar: " + error.message; return; }
+  cerrar(); await refrescar();
+};
+
+/* ===== Intercambios ===== */
+async function abrirInter(){
+  const me = S.porId[S.mi];
+  const m = $("iMsg"); m.textContent = "";
+  if(!me || !me.categoria){ $("iInfo").textContent = "Tu categoría (empleado o funcionario) no está definida. Avisá a quien administra la app."; $("iDias").innerHTML = ""; $("iDest").innerHTML = ""; $("iEnviar").disabled = true; $("mInter").hidden = false; return; }
+  $("iEnviar").disabled = false;
+  $("iInfo").textContent = `Solo podés pedir cambios con ${me.categoria === "empleado" ? "otros empleados" : "otros funcionarios"}. El agente elegido va a recibir la solicitud en sus notificaciones. Si la acepta, la guardia pasa a su nombre.`;
+  $("iDias").innerHTML = `<span class="mute">Cargando…</span>`; $("mInter").hidden = false;
+  const { data, error } = await sb.from("guardias").select("fecha,puesto").eq("agente_id", S.mi).gte("fecha", hoyISO()).order("fecha");
+  if(error){ $("iDias").innerHTML = ""; m.textContent = error.message; return; }
+  const confirmados = new Set(S.periodos.filter(p => p.estado === "confirmado").map(p => p.anio + "-" + p.semestre));
+  const prop = data.filter(x => confirmados.has(x.fecha.slice(0,4) + "-" + (+x.fecha.slice(5,7) <= 6 ? 1 : 2)));
+  const pend = new Set();
+  S.interc.filter(i => i.estado === "pendiente" && i.solicitante === S.mi).forEach(i => (S.intDias[i.id] || []).forEach(f => pend.add(f)));
+  $("iDias").innerHTML = prop.length ? prop.map(x =>
+    `<label><input type="checkbox" value="${x.fecha}"${pend.has(x.fecha) ? " disabled" : ""}> ${fmtCorta(x.fecha)} · ${DIAS[dow(x.fecha)]}${pend.has(x.fecha) ? ' <span class="mute">(ya solicitado)</span>' : ""}</label>`).join("")
+    : `<span class="mute">No tenés guardias próximas confirmadas.</span>`;
+  $("iDest").innerHTML = `<option value="">— elegir agente —</option>` + S.agentes.filter(a => a.activo && a.categoria === me.categoria && a.id !== S.mi)
+    .map(a => `<option value="${a.id}">${esc(a.nombre)}</option>`).join("");
+}
+$("btnInter").onclick = abrirInter;
+$("iEnviar").onclick = async () => {
+  const m = $("iMsg"), fechas = [...document.querySelectorAll("#iDias input:checked")].map(x => x.value), dest = $("iDest").value;
+  if(!fechas.length){ m.textContent = "Marcá al menos un día."; return; }
+  if(!dest){ m.textContent = "Elegí a qué agente se lo pedís."; return; }
+  m.className = "msg"; m.textContent = "Enviando…";
+  const { error } = await sb.rpc("intercambio_solicitar", { p_dest: dest, p_fechas: fechas });
+  if(error){ m.textContent = "No se pudo enviar: " + error.message; return; }
+  cerrar(); await refrescar(); abrirNoti();
+};
+
+const claveVistos = () => "guardias_vistos_" + (S.mi || "");
+function vistos(){ try{ return new Set(JSON.parse(localStorage.getItem(claveVistos()) || "[]")); }catch(_){ return new Set(); } }
+function guardarVistos(s){ try{ localStorage.setItem(claveVistos(), JSON.stringify([...s].slice(-200))); }catch(_){} }
+const listaDias = id => (S.intDias[id] || []).slice().sort().map(f => `${fmtCorta(f)} (${DIAS[dow(f)]})`).join(", ");
+function noficaciones(){
+  const v = vistos();
+  const recibidas = S.interc.filter(i => i.destinatario === S.mi && i.estado === "pendiente");
+  const enviadas = S.interc.filter(i => i.solicitante === S.mi).slice().reverse();
+  const nuevas = enviadas.filter(i => (i.estado === "aceptado" || i.estado === "rechazado") && !v.has(i.id + ":" + i.estado));
+  return { recibidas, enviadas, nuevas, v };
+}
+function pintarBadge(){
+  if(!S.mi){ $("badge").hidden = true; return; }
+  const n = noficaciones(), c = n.recibidas.length + n.nuevas.length;
+  $("badge").textContent = c; $("badge").hidden = !c;
+}
+const ETQ = { pendiente: "pendiente de respuesta", aceptado: "aceptada", rechazado: "rechazada", cancelado: "cancelada" };
+function abrirNoti(){
+  const n = noficaciones();
+  let h = "";
+  if(!S.mi){ h = `<p class="mute">Tu usuario no está vinculado a un agente, por eso no tiene solicitudes de intercambio.</p>`; }
+  else{
+    h += `<h3>Solicitudes para responder</h3>`;
+    h += n.recibidas.length ? n.recibidas.map(i => `<div class="noti nueva"><b>${esc(nombreDe(i.solicitante))}</b> te pide cubrir su guardia: ${esc(listaDias(i.id))}.
+      <div class="bar"><button data-resp="${i.id}:1">Aceptar</button><button class="ghost" data-resp="${i.id}:0">Rechazar</button></div></div>`).join("") : `<p class="mute">No tenés solicitudes pendientes.</p>`;
+    h += `<h3>Mis solicitudes</h3>`;
+    h += n.enviadas.length ? n.enviadas.slice(0, 30).map(i => {
+      const nueva = (i.estado === "aceptado" || i.estado === "rechazado") && !n.v.has(i.id + ":" + i.estado);
+      return `<div class="noti${nueva ? " nueva" : ""}">Le pediste a <b>${esc(nombreDe(i.destinatario))}</b>: ${esc(listaDias(i.id))}.<br><span class="mute">Estado: ${ETQ[i.estado]}</span>
+        ${i.estado === "pendiente" ? `<div class="bar"><button class="ghost" data-canc="${i.id}">Cancelar solicitud</button></div>` : ""}</div>`;
+    }).join("") : `<p class="mute">Todavía no pediste ningún intercambio.</p>`;
+    n.nuevas.forEach(i => n.v.add(i.id + ":" + i.estado)); guardarVistos(n.v);
+  }
+  $("notiCuerpo").innerHTML = h; $("nMsg").textContent = ""; $("mNoti").hidden = false; pintarBadge();
+}
+$("btnNoti").onclick = abrirNoti;
+$("notiCuerpo").addEventListener("click", async e => {
+  const b = e.target.closest("button"); if(!b) return;
+  let r;
+  if(b.dataset.resp){
+    const [id, ok] = b.dataset.resp.split(":");
+    if(ok === "1" && !confirm("Al aceptar, la guardia pasa a tu nombre y queda registrada en el listado. ¿Aceptar?")) return;
+    r = await sb.rpc("intercambio_responder", { p_id: id, p_aceptar: ok === "1" });
+  }else if(b.dataset.canc){
+    r = await sb.rpc("intercambio_cancelar", { p_id: b.dataset.canc });
+  }else return;
+  if(r.error){ $("nMsg").textContent = r.error.message; await refrescar(); return; }
+  await refrescar(); abrirNoti();
+});
+
+function cerrar(){ document.querySelectorAll(".modal").forEach(m => m.hidden = true); }
+document.addEventListener("click", e => { if(e.target.closest("[data-cerrar]") || e.target.classList.contains("modal")) cerrar(); });
+document.addEventListener("keydown", e => { if(e.key === "Escape") cerrar(); });
+
+/* ===== Exportar ===== */
+$("btnCsv").onclick = () => {
+  const ic = intercambiosPorFecha();
+  const filas = [["Fecha","Día","Funcionario","Empleados","Observación inicial","Intercambios"]];
+  visibles().forEach(f => {
+    const g = S.guardias[f]; if(!g) return;
+    filas.push([fmtCorta(f), DIAS[dow(f)], g.F ? apeDe(g.F) : "", [g.E1, g.E2].filter(Boolean).map(apeDe).join(" - "), S.dias[f] || "", (ic[f] || []).join(" / ")]);
+  });
+  const txt = "﻿" + filas.map(r => r.map(c => `"${String(c).replace(/"/g, '""')}"`).join(";")).join("\n");
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([txt], { type: "text/csv" }));
+  a.download = `guardias-${S.anio}-S${S.sem}.csv`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+};
+$("btnImp").onclick = () => window.print();
+$("btnHoy").onclick = () => {
+  const h = hoyISO(), y = +h.slice(0,4);
+  if(y !== S.anio || (+h.slice(5,7) <= 6 ? 1 : 2) !== S.sem){
+    S.anio = y; S.sem = +h.slice(5,7) <= 6 ? 1 : 2; pintarAnios(); cambioPeriodo(); return;
+  }
+  const r = $("f-" + h); if(r) r.scrollIntoView({ block: "center" });
+};
+
+/* ===== Navegación ===== */
+function pintarAnios(){
+  const anios = []; for(let a = 2027; a <= 2040; a++) anios.push(a);
+  if(!anios.includes(S.anio)) anios.unshift(S.anio);
+  $("selAnio").innerHTML = anios.map(a => `<option>${a}</option>`).join(""); $("selAnio").value = S.anio;
+  $("s1").setAttribute("aria-pressed", S.sem === 1); $("s2").setAttribute("aria-pressed", S.sem === 2);
+}
+function todo(){ pintarEstado(); pintarBotonesAdm(); pintarTabla(); pintarBadge();
+  $("lMias").hidden = !S.mi; $("btnInter").hidden = !S.mi; }
+async function refrescar(){ try{ await cargar(); todo(); }catch(e){ alert("No se pudieron cargar los datos: " + e.message); } }
+async function cambioPeriodo(){ E.sucio = false; pintarAnios(); await refrescar(); }
+$("selAnio").onchange = () => { S.anio = +$("selAnio").value; cambioPeriodo(); };
+$("s1").onclick = () => { S.sem = 1; pintarAnios(); todo(); };
+$("s2").onclick = () => { S.sem = 2; pintarAnios(); todo(); };
+$("soloMias").onchange = pintarTabla;
+
+function suscribir(){
+  let t = null; const prog = () => { clearTimeout(t); t = setTimeout(refrescar, 600); };
+  let c = sb.channel("cambios_guardias");
+  ["guardias","guardias_dias","guardias_periodos","intercambios","intercambio_dias","feriados","feria_extraordinaria","agentes"].forEach(tb => {
+    c = c.on("postgres_changes", { event: "*", schema: "public", table: tb }, prog);
+  });
+  c.subscribe();
+  document.addEventListener("visibilitychange", () => { if(!document.hidden) refrescar(); });
+}
+
+/* ===== Sesión ===== */
+function mostrarLogin(msg){ document.body.classList.add("sinsesion"); $("loginMsg").textContent = msg || ""; }
+async function entrar(user){
+  S.user = user; $("quien").textContent = user.email;
+  const { data: p, error } = await sb.from("perfiles").select("rol,agente_id,puede_proyectar").eq("user_id", user.id).maybeSingle();
+  if(error){ mostrarLogin("No se pudo verificar tu permiso: " + error.message); return; }
+  if(!p){ saliendo = true; await sb.auth.signOut(); mostrarLogin("Tu usuario no tiene acceso a la aplicación de guardias."); return; }
+  S.perfil = p;
+  const tag = $("rolTag"); tag.hidden = false;
+  tag.textContent = p.rol === "admin" ? (p.puede_proyectar ? "Edición total · proyección" : "Edición") : "Solo lectura";
+  const h = new Date(), y = h.getFullYear();
+  S.anio = Math.max(2027, y); S.sem = (S.anio === y && h.getMonth() >= 6) ? 2 : 1;
+  pintarAnios();
+  try{ await cargar(); }catch(e){ mostrarLogin("No se pudieron cargar los datos: " + e.message); return; }
+  document.body.classList.remove("sinsesion");
+  todo(); suscribir();
+  const r = document.getElementById("f-" + hoyISO()); if(r) r.scrollIntoView({ block: "center" });
+}
+$("formLogin").onsubmit = async e => {
+  e.preventDefault(); const msg = $("loginMsg");
+  if(sinConfig()){ msg.textContent = msgConfig(); return false; }
+  msg.textContent = "Ingresando…";
+  try{
+    const { data, error } = await sb.auth.signInWithPassword({ email: $("lEmail").value.trim(), password: $("lPass").value });
+    if(error){ msg.textContent = /invalid login/i.test(error.message) ? "Correo o contraseña incorrectos." : "No se pudo ingresar: " + error.message; return false; }
+    $("lPass").value = ""; msg.textContent = "";
+    await entrar(data.user);
+  }catch(err){ msg.textContent = "No se pudo ingresar: " + err.message; }
+  return false;
+};
+$("btnSalir").onclick = async () => { saliendo = true; await sb.auth.signOut(); location.reload(); };
+(async function arrancar(){
+  if(sinConfig()){ mostrarLogin(msgConfig()); return; }
+  sb.auth.onAuthStateChange(ev => { if(ev === "SIGNED_OUT" && !saliendo) location.reload(); });
+  const { data } = await sb.auth.getSession();
+  if(data.session) await entrar(data.session.user); else mostrarLogin("");
+})();
+</script>
+</body>
+</html>
