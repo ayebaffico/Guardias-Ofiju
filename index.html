@@ -154,7 +154,7 @@ window.addEventListener("unhandledrejection", function(e){ var m=document.getEle
       <div class="bar"><button class="ghost" id="btnCopiar">Usar el mismo orden que la semana</button><label class="desde" for="desdeFun">Proyectar desde (opcional)</label><input type="date" id="desdeFun"><button id="btnProyFun">Proyectar funcionarios</button><span class="tag" id="stFun"></span></div>
       <div class="bar"><label style="display:flex;gap:6px;align-items:center;margin:0;color:var(--ink)"><input type="checkbox" id="conservar" checked style="width:auto"> Al volver a proyectar, conservar los días modificados a mano (con observación)</label></div>
       <p class="mute" id="stGuardado" role="status" style="margin:6px 0"></p>
-      <p class="mute" id="ayudaDesde">Sin fecha, se proyecta todo el semestre y el ciclo continúa desde el 1.º de enero. Con fecha, el primer grupo (o el primer funcionario de cada orden) empieza ese día, y los días anteriores quedan para cargar a mano con el botón Editar (por ejemplo, los que arrastra la guardia anterior).</p>
+      <p class="mute" id="ayudaDesde">Sin fecha, se proyecta todo el semestre y el ciclo continúa desde el 1.º de enero. Con fecha, el primer grupo (o el primer funcionario de cada orden) empieza ese día, y los días anteriores del semestre quedan vacíos para cargar a mano con el botón Editar (por ejemplo, los que arrastra la guardia anterior); si ya había algo cargado ahí, se borra, salvo los días con cambios manuales si dejás tildada la opción de conservarlos.</p>
     </div>
     <div class="bar" style="margin-top:16px">
       <button id="btnConfirmar">Confirmar listado</button>
@@ -542,9 +542,9 @@ async function proyectarParte(parte){
   if(dv && (dv < m1 || dv > m2)){ m.textContent = "La fecha desde tiene que estar dentro del " + nombreSem(S.sem) + " " + S.anio + "."; return; }
   // en el 1.er semestre, indicar el 1.º de enero equivale a no indicar fecha; en el 2.º, indicar el 1.º de julio reinicia el ciclo
   const usarDesde = dv && (S.sem === 2 || dv > m1) ? dv : "";
-  const hay = diasRango(usarDesde || m1, m2).some(f => { const g = S.guardias[f] || {}; return emp ? (g.E1 || g.E2) : g.F; });
+  const hay = diasRango(m1, m2).some(f => { const g = S.guardias[f] || {}; return emp ? (g.E1 || g.E2) : g.F; });
   const conservar = $("conservar").checked;
-  if(hay && !confirm(`Ya hay ${emp ? "empleados" : "funcionarios"} cargados en este semestre. Si proyectás de nuevo se reemplazan los días desde la fecha indicada${conservar ? ", salvo los que tienen cambios manuales (observación)" : ", incluso los modificados a mano (las observaciones se conservan)"}. ¿Continuar?`)) return;
+  if(hay && !confirm(`Ya hay ${emp ? "empleados" : "funcionarios"} cargados en este semestre. Si proyectás de nuevo se reemplaza lo anterior${usarDesde ? " y los días previos al " + fmtCorta(usarDesde) + " quedan sin cargar para completarlos a mano" : ""}${conservar ? ", salvo los días con cambios manuales (observación)" : ", incluso los modificados a mano (las observaciones se conservan)"}. ¿Continuar?`)) return;
   const filas = proyectar(S.anio, S.sem, cfg, partes, usarDesde || undefined);
   m.textContent = "Proyectando…";
   const conf = emp ? { grupos: cfg.grupos.map(g => ({ emp: g })) } : { orden_semana: cfg.semana, orden_finde: cfg.finde };
