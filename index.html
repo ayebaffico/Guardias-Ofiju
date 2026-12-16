@@ -72,6 +72,8 @@ td.ic{font-size:.86rem}
 .lista{display:grid;gap:6px;max-height:34vh;overflow:auto;border:1px solid var(--line);border-radius:6px;padding:8px}
 .lista label{display:flex;gap:8px;align-items:center;margin:0;color:var(--ink);font-size:.95rem}
 .lista input{width:auto}
+.desde{margin:0 0 0 8px;display:inline}
+input[type="date"]{width:auto}
 .item{display:flex;gap:6px;align-items:center;margin-bottom:6px}
 .item select{flex:1;min-width:0}
 .item .n{width:1.6em;color:var(--mute);text-align:right}
@@ -142,14 +144,17 @@ window.addEventListener("unhandledrejection", function(e){ var m=document.getEle
   <details id="panelAdmin" hidden>
     <summary><h2 style="display:inline">Proyección y confirmación</h2></summary>
     <div id="cfgBox">
-      <h3>Empleados: grupos de a dos <span class="mute">(el primer grupo inicia el año; después siguen en el orden indicado, de lunes a domingo)</span></h3>
+      <h3>Empleados: grupos de a dos <span class="mute">(el primer grupo inicia la proyección —el 1.º de enero o la fecha desde—; después siguen en el orden indicado, de lunes a domingo)</span></h3>
       <div id="cfgGrupos"></div>
-      <div class="bar"><button class="ghost" id="gAdd">+ Agregar grupo</button><button id="btnProyEmp">Proyectar empleados</button><span class="tag" id="stEmp"></span></div>
+      <div class="bar"><button class="ghost" id="gAdd">+ Agregar grupo</button><label class="desde" for="desdeEmp">Proyectar desde (opcional)</label><input type="date" id="desdeEmp"><button id="btnProyEmp">Proyectar empleados</button><span class="tag" id="stEmp"></span></div>
       <h3>Funcionarios: orden de la semana <span class="mute">(lunes y martes uno, miércoles y jueves el siguiente, y así cíclicamente)</span></h3>
       <div id="cfgSemana"></div>
       <h3>Funcionarios: orden de los fines de semana <span class="mute">(viernes, sábado y domingo)</span></h3>
       <div id="cfgFinde"></div>
-      <div class="bar"><button class="ghost" id="btnCopiar">Usar el mismo orden que la semana</button><button id="btnProyFun">Proyectar funcionarios</button><span class="tag" id="stFun"></span></div>
+      <div class="bar"><button class="ghost" id="btnCopiar">Usar el mismo orden que la semana</button><label class="desde" for="desdeFun">Proyectar desde (opcional)</label><input type="date" id="desdeFun"><button id="btnProyFun">Proyectar funcionarios</button><span class="tag" id="stFun"></span></div>
+      <div class="bar"><label style="display:flex;gap:6px;align-items:center;margin:0;color:var(--ink)"><input type="checkbox" id="conservar" checked style="width:auto"> Al volver a proyectar, conservar los días modificados a mano (con observación)</label></div>
+      <p class="mute" id="stGuardado" role="status" style="margin:6px 0"></p>
+      <p class="mute" id="ayudaDesde">Sin fecha, se proyecta todo el semestre y el ciclo continúa desde el 1.º de enero. Con fecha, el primer grupo (o el primer funcionario de cada orden) empieza ese día, y los días anteriores quedan para cargar a mano con el botón Editar (por ejemplo, los que arrastra la guardia anterior).</p>
     </div>
     <div class="bar" style="margin-top:16px">
       <button id="btnConfirmar">Confirmar listado</button>
@@ -221,13 +226,15 @@ function diasRango(desde, hasta){
    - Empleados: cada grupo cubre de lunes a domingo; el 1.º de enero (cualquier día que sea) inicia el primer grupo
      y el lunes siguiente pasa al próximo.
    - Funcionarios, semana: bloques lunes-martes y miércoles-jueves, cada uno con el funcionario siguiente del orden.
-   - Funcionarios, fin de semana: viernes a domingo, un funcionario por fin de semana según el orden de fines de semana. */
-function proyectar(anio, sem, cfg, partes){
+   - Funcionarios, fin de semana: viernes a domingo, un funcionario por fin de semana según el orden de fines de semana.
+   Si se indica "desde" (fecha ISO dentro del semestre), los ciclos arrancan ese día —el primer grupo y el primer funcionario
+   de cada orden empiezan en esa fecha— y los días anteriores del semestre no se proyectan (se cargan a mano). */
+function proyectar(anio, sem, cfg, partes, desde){
   partes = partes || { emp: true, func: true };
   const [d1, d2] = rangoSemestre(anio, sem);
   const filas = [];
   let semanaIdx = 0, bloque = -1, finde = -1;
-  diasRango(`${anio}-01-01`, d2).forEach((f, i) => {
+  diasRango(desde || `${anio}-01-01`, d2).forEach((f, i) => {
     const w = dow(f);
     if(i > 0 && w === 0) semanaIdx++;
     let func;
@@ -282,6 +289,7 @@ function claseDia(f, feriados, feriaExt){
 const $ = id => document.getElementById(id);
 const esc = s => String(s == null ? "" : s).replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 const hoyISO = () => { const d = new Date(); return `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`; };
+const PRIMER_ANIO = 2027;   // el primer semestre del sistema es el 1.º de este año (antes no existe nada)
 const nombreSem = s => s === 1 ? "1.º semestre" : "2.º semestre";
 
 let sb = null, errorConfig = "";
@@ -299,7 +307,7 @@ const S = {
   user: null, perfil: null, agentes: [], porId: {}, periodos: [], guardias: {}, dias: {}, feriados: {}, feriaExt: {},
   interc: [], intDias: {}, cfg: null, anio: 2027, sem: 1, mi: null
 };
-const E = { grupos: [], semana: [], finde: [], sucio: false };
+const E = { grupos: [], semana: [], finde: [], desde: {}, sucio: false, ver: 0 };
 let saliendo = false;
 
 async function traer(consulta){
@@ -349,6 +357,32 @@ function cargarEditor(){
   E.grupos = c ? (c.grupos || []).map(g => [ (g.emp || [])[0] || "", (g.emp || [])[1] || "" ]) : [];
   E.semana = c ? [...(c.orden_semana || [])] : [];
   E.finde = c ? [...(c.orden_finde || [])] : [];
+  E.desde = c && c.extra && c.extra.desde ? JSON.parse(JSON.stringify(c.extra.desde)) : {};
+  aplicarDesde();
+}
+function aplicarDesde(){
+  const d = E.desde[S.sem] || {};
+  $("desdeEmp").value = d.emp || ""; $("desdeFun").value = d.fun || "";
+}
+/* Guardado automático de los parámetros (grupos, órdenes y fechas desde) mientras se cargan */
+let tGuardar = null;
+function programarGuardado(){
+  E.sucio = true; E.ver++;
+  if(!puedeProy()) return;
+  const anio = S.anio;
+  clearTimeout(tGuardar);
+  $("stGuardado").textContent = "Guardando parámetros…";
+  tGuardar = setTimeout(() => guardarConfigYa(anio), 700);
+}
+async function guardarConfigYa(anio){
+  clearTimeout(tGuardar); tGuardar = null;
+  if(!puedeProy() || !E.sucio || anio !== S.anio) return;
+  const ver = E.ver;
+  const cfg = { grupos: E.grupos.map(g => ({ emp: [g[0], g[1]] })), orden_semana: E.semana, orden_finde: E.finde, extra: { desde: E.desde } };
+  const { error } = await sb.rpc("guardias_config_guardar", { p_anio: anio, p_config: cfg });
+  if(error){ $("stGuardado").textContent = "No se pudieron guardar los parámetros: " + error.message; return; }
+  if(ver === E.ver) E.sucio = false;
+  $("stGuardado").textContent = "Parámetros guardados " + new Date().toLocaleTimeString("es-AR", { hour: "2-digit", minute: "2-digit" });
 }
 
 /* ===== Reporte ===== */
@@ -370,8 +404,8 @@ function pintarTabla(){
   $("encab").innerHTML = cols.map(c => `<th>${c}</th>`).join("") + (esAdmin() ? "<th></th>" : "");
   const per = periodo(S.anio, S.sem);
   const cuerpo = $("cuerpo");
-  if(!per){
-    cuerpo.innerHTML = `<tr><td colspan="7" class="vacio">${esAdmin() ? "Este semestre todavía no fue proyectado." : "El listado de este semestre todavía no está disponible."}</td></tr>`;
+  if(!per && !esAdmin()){
+    cuerpo.innerHTML = `<tr><td colspan="7" class="vacio">El listado de este semestre todavía no está disponible.</td></tr>`;
     return;
   }
   const ic = intercambiosPorFecha(), hoy = hoyISO();
@@ -398,7 +432,7 @@ function pintarTabla(){
 function pintarEstado(){
   const per = periodo(S.anio, S.sem), el = $("estadoSem");
   el.className = "estado";
-  if(!per){ el.textContent = `${nombreSem(S.sem)} ${S.anio}: sin proyectar.`; return; }
+  if(!per){ el.textContent = `${nombreSem(S.sem)} ${S.anio}: sin proyectar.${esAdmin() ? " Podés cargar días a mano con Editar o proyectar desde el panel de abajo." : ""}`; return; }
   if(per.estado === "confirmado"){ el.textContent = `${nombreSem(S.sem)} ${S.anio}: listado confirmado.`; return; }
   el.className = "estado borrador";
   el.textContent = `${nombreSem(S.sem)} ${S.anio}: BORRADOR. Solo lo ven los usuarios con permiso de edición hasta que se confirme.`;
@@ -408,13 +442,15 @@ function pintarEstado(){
 function partesDe(a, sem){
   const [d1, d2] = rangoSemestre(a, sem), fs = diasRango(d1, d2);
   const g = f => S.guardias[f] || {};
-  return { emp: fs.every(f => g(f).E1 && g(f).E2), func: fs.every(f => g(f).F), alguna: fs.some(f => g(f).E1 || g(f).F) };
+  const faltaE = fs.filter(f => !(g(f).E1 && g(f).E2)).length, faltaF = fs.filter(f => !g(f).F).length;
+  return { emp: faltaE === 0, func: faltaF === 0, faltaE, faltaF, total: fs.length };
 }
+const tagParte = (nom, falta, total) => falta === 0 ? `${nom} completos` : falta === total ? `${nom} sin proyectar` : `${nom}: faltan ${falta} día${falta === 1 ? "" : "s"}`;
 function motivoNoProyectar(){
   if(!puedeProy()) return "No tenés permiso para proyectar.";
   const p = periodo(S.anio, S.sem);
   if(p && p.estado === "confirmado") return "Este semestre está confirmado. Volvelo a borrador para poder regenerarlo.";
-  if(!(S.anio === 2027 && S.sem === 1)){
+  if(!(S.anio === PRIMER_ANIO && S.sem === 1)){
     const [a, s] = S.sem === 2 ? [S.anio, 1] : [S.anio - 1, 2];
     const q = periodo(a, s);
     if(!q || q.estado !== "confirmado") return `Se habilita cuando esté confirmado el ${s === 1 ? "1.er" : "2.º"} semestre de ${a}.`;
@@ -431,7 +467,7 @@ function pintarEditor(){
       <select data-g="${i}" data-p="0" aria-label="Grupo ${i+1}, empleado 1">${opcionesAg("empleado", g[0])}</select>
       <select data-g="${i}" data-p="1" aria-label="Grupo ${i+1}, empleado 2">${opcionesAg("empleado", g[1])}</select>
       <button class="mini" data-gup="${i}" aria-label="Subir">▲</button><button class="mini" data-gdn="${i}" aria-label="Bajar">▼</button><button class="del" data-gdel="${i}" aria-label="Quitar">✕</button>
-      ${i === 0 ? '<span class="tag">inicia el año</span>' : ""}</div>`).join("") : `<p class="mute">Todavía no hay grupos.</p>`;
+      ${i === 0 ? '<span class="tag">inicia primero</span>' : ""}</div>`).join("") : `<p class="mute">Todavía no hay grupos.</p>`;
   [["semana","cfgSemana"],["finde","cfgFinde"]].forEach(([k, el]) => {
     const l = E[k];
     $(el).innerHTML = l.map((id, i) =>
@@ -451,13 +487,16 @@ function pintarBotonesAdm(){
   if(!puedeProy()){ $("msgAdm").textContent = ""; return; }
   const per = periodo(S.anio, S.sem), why = motivoNoProyectar(), pt = partesDe(S.anio, S.sem);
   const sufijo = ` ${nombreSem(S.sem)} ${S.anio}`;
-  $("btnProyEmp").textContent = (pt.emp ? "Volver a proyectar empleados" : "Proyectar empleados") + sufijo;
-  $("btnProyFun").textContent = (pt.func ? "Volver a proyectar funcionarios" : "Proyectar funcionarios") + sufijo;
+  const hayE = pt.faltaE < pt.total, hayF = pt.faltaF < pt.total;
+  $("btnProyEmp").textContent = (hayE ? "Volver a proyectar empleados" : "Proyectar empleados") + sufijo;
+  $("btnProyFun").textContent = (hayF ? "Volver a proyectar funcionarios" : "Proyectar funcionarios") + sufijo;
   [$("btnProyEmp"), $("btnProyFun")].forEach(b => { b.disabled = !!why; b.title = why; });
-  $("stEmp").textContent = pt.emp ? "empleados proyectados" : "empleados sin proyectar";
-  $("stFun").textContent = pt.func ? "funcionarios proyectados" : "funcionarios sin proyectar";
+  $("stEmp").textContent = tagParte("empleados", pt.faltaE, pt.total);
+  $("stFun").textContent = tagParte("funcionarios", pt.faltaF, pt.total);
+  const [m1, m2] = rangoSemestre(S.anio, S.sem);
+  [$("desdeEmp"), $("desdeFun")].forEach(i => { i.min = m1; i.max = m2; if(i.value && (i.value < m1 || i.value > m2)) i.value = ""; });
   $("btnConfirmar").disabled = !(per && per.estado === "proyectado" && pt.emp && pt.func);
-  $("btnConfirmar").title = per && per.estado === "proyectado" && !(pt.emp && pt.func) ? "Faltan proyectar " + (!pt.emp && !pt.func ? "empleados y funcionarios" : !pt.emp ? "los empleados" : "los funcionarios") : "";
+  $("btnConfirmar").title = per && per.estado === "proyectado" && !(pt.emp && pt.func) ? "Faltan guardias de " + (!pt.emp && !pt.func ? "empleados y funcionarios" : !pt.emp ? "empleados" : "funcionarios") + " (proyectá o cargá a mano los días que faltan)" : "";
   $("btnReabrir").disabled = !(per && per.estado === "confirmado");
   $("msgAdm").className = "msg"; $("msgAdm").textContent = why && !(per && per.estado === "confirmado") ? why : "";
   pintarEditor();
@@ -466,10 +505,14 @@ function pintarBotonesAdm(){
 function mover(arr, i, d){ const j = i + d; if(j < 0 || j >= arr.length) return; [arr[i], arr[j]] = [arr[j], arr[i]]; }
 $("panelAdmin").addEventListener("change", e => {
   const t = e.target;
+  if(t.id === "desdeEmp" || t.id === "desdeFun"){
+    (E.desde[S.sem] = E.desde[S.sem] || {})[t.id === "desdeEmp" ? "emp" : "fun"] = t.value || "";
+    programarGuardado(); return;
+  }
   if(t.dataset.g !== undefined) E.grupos[+t.dataset.g][+t.dataset.p] = t.value;
   else if(t.dataset.l) E[t.dataset.l][+t.dataset.i] = t.value;
   else return;
-  E.sucio = true;
+  programarGuardado();
 });
 $("panelAdmin").addEventListener("click", e => {
   const b = e.target.closest("button"); if(!b) return;
@@ -484,7 +527,7 @@ $("panelAdmin").addEventListener("click", e => {
   else if(d.ldel){ const [k, i] = d.ldel.split(":"); E[k].splice(+i, 1); }
   else if(b.id === "btnCopiar") E.finde = [...E.semana];
   else cambio = false;
-  if(cambio){ E.sucio = true; pintarEditor(); }
+  if(cambio){ programarGuardado(); pintarEditor(); }
 });
 
 function cfgActual(){ return { grupos: E.grupos.map(g => [g[0], g[1]]), semana: E.semana.filter(Boolean), finde: E.finde.filter(Boolean) }; }
@@ -495,19 +538,30 @@ async function proyectarParte(parte){
   if(!emp && (E.semana.some(x => !x) || E.finde.some(x => !x))){ m.textContent = "Hay posiciones sin completar en el orden de funcionarios."; return; }
   const cfg = cfgActual(), errs = validarConfig(cfg, S.porId, partes);
   if(errs.length){ m.textContent = errs.join(" "); return; }
-  const pt = partesDe(S.anio, S.sem);
-  if((emp ? pt.emp : pt.func) && !confirm(`Ya hay ${emp ? "empleados" : "funcionarios"} proyectados en este semestre. Si proyectás de nuevo se reemplazan, perdiendo los cambios manuales de ${emp ? "empleados" : "funcionarios"} (las observaciones se conservan). ¿Continuar?`)) return;
-  const filas = proyectar(S.anio, S.sem, cfg, partes);
+  const [m1, m2] = rangoSemestre(S.anio, S.sem), dv = $(emp ? "desdeEmp" : "desdeFun").value || "";
+  if(dv && (dv < m1 || dv > m2)){ m.textContent = "La fecha desde tiene que estar dentro del " + nombreSem(S.sem) + " " + S.anio + "."; return; }
+  // en el 1.er semestre, indicar el 1.º de enero equivale a no indicar fecha; en el 2.º, indicar el 1.º de julio reinicia el ciclo
+  const usarDesde = dv && (S.sem === 2 || dv > m1) ? dv : "";
+  const hay = diasRango(usarDesde || m1, m2).some(f => { const g = S.guardias[f] || {}; return emp ? (g.E1 || g.E2) : g.F; });
+  const conservar = $("conservar").checked;
+  if(hay && !confirm(`Ya hay ${emp ? "empleados" : "funcionarios"} cargados en este semestre. Si proyectás de nuevo se reemplazan los días desde la fecha indicada${conservar ? ", salvo los que tienen cambios manuales (observación)" : ", incluso los modificados a mano (las observaciones se conservan)"}. ¿Continuar?`)) return;
+  const filas = proyectar(S.anio, S.sem, cfg, partes, usarDesde || undefined);
   m.textContent = "Proyectando…";
   const conf = emp ? { grupos: cfg.grupos.map(g => ({ emp: g })) } : { orden_semana: cfg.semana, orden_finde: cfg.finde };
-  const { error } = await sb.rpc("guardias_proyectar_parte", { p_anio: S.anio, p_semestre: S.sem, p_parte: parte, p_filas: filas, p_config: conf });
+  const { error } = await sb.rpc("guardias_proyectar_parte", { p_anio: S.anio, p_semestre: S.sem, p_parte: parte, p_filas: filas, p_config: conf, p_desde: usarDesde || null, p_conservar: conservar });
   if(error){ m.textContent = "No se pudo proyectar: " + error.message; return; }
-  E.sucio = false; await refrescar();
+  await guardarConfigYa(S.anio);
+  await refrescar();   // el editor conserva lo cargado (la otra parte todavía puede estar sin proyectar)
   const q = partesDe(S.anio, S.sem);
   $("msgAdm").className = "msg ok";
   $("msgAdm").textContent = emp ? "Empleados proyectados." : "Funcionarios proyectados.";
   if(q.emp && q.func) $("msgAdm").textContent += " Revisá el listado, hacé los cambios necesarios y confirmalo.";
-  else $("msgAdm").textContent += ` Falta proyectar ${emp ? "los funcionarios" : "los empleados"}.`;
+  else{
+    const fal = [];
+    if(q.faltaE) fal.push(`empleados: ${q.faltaE} día(s)`);
+    if(q.faltaF) fal.push(`funcionarios: ${q.faltaF} día(s)`);
+    $("msgAdm").textContent += ` Todavía faltan guardias (${fal.join("; ")}): proyectá la otra parte o cargá los días a mano con Editar.`;
+  }
 };
 $("btnProyEmp").onclick = () => proyectarParte("empleados");
 $("btnProyFun").onclick = () => proyectarParte("funcionarios");
@@ -530,12 +584,13 @@ let diaEdit = null;
 function abrirDia(f){
   diaEdit = f; const g = S.guardias[f] || {};
   $("mDiaT").textContent = `${DIAS[dow(f)]} ${fmtCorta(f)}`;
-  const sinF = !g.F, sinE = !(g.E1 && g.E2), vacio = `<option value="">— sin proyectar —</option>`;
-  const opt = (cat, id) => opcionesAg(cat, id).replace(`<option value="">— elegir —</option>`, "");
-  $("dF").innerHTML = sinF ? vacio : opt("funcionario", g.F);
-  $("dE1").innerHTML = sinE ? vacio : opt("empleado", g.E1);
-  $("dE2").innerHTML = sinE ? vacio : opt("empleado", g.E2);
-  $("dF").disabled = sinF; $("dE1").disabled = $("dE2").disabled = sinE;
+  const sinF = !g.F, sinE = !(g.E1 && g.E2);
+  // si el día no tiene esa parte, se puede cargar a mano (o dejar sin cargar)
+  const opt = (cat, id, falta) => falta ? opcionesAg(cat, "").replace("— elegir —", "— sin cargar —") : opcionesAg(cat, id).replace(`<option value="">— elegir —</option>`, "");
+  $("dF").innerHTML = opt("funcionario", g.F, sinF);
+  $("dE1").innerHTML = opt("empleado", g.E1, sinE);
+  $("dE2").innerHTML = opt("empleado", g.E2, sinE);
+  $("dF").disabled = $("dE1").disabled = $("dE2").disabled = false;
   $("dObsPrev").innerHTML = S.dias[f] ? `<label>Observaciones anteriores</label><div class="mute">${esc(S.dias[f])}</div>` : "";
   $("dObs").value = ""; $("dMsg").textContent = ""; $("mDia").hidden = false; $("dObs").focus();
 }
@@ -543,7 +598,9 @@ $("cuerpo").addEventListener("click", e => { const b = e.target.closest("[data-e
 $("dGuardar").onclick = async () => {
   const m = $("dMsg"), obs = $("dObs").value.trim();
   if(!obs){ m.textContent = "Completá la observación para registrar el cambio."; return; }
+  if(!!$("dE1").value !== !!$("dE2").value){ m.textContent = "Elegí los dos empleados (o ninguno)."; return; }
   if($("dE1").value && $("dE1").value === $("dE2").value){ m.textContent = "Los dos empleados deben ser distintos."; return; }
+  if(!$("dF").value && !$("dE1").value){ m.textContent = "No elegiste a nadie."; return; }
   m.textContent = "Guardando…";
   const { error } = await sb.rpc("guardias_modificar_dia", { p_fecha: diaEdit, p_f: $("dF").value || null, p_e1: $("dE1").value || null, p_e2: $("dE2").value || null, p_obs: obs });
   if(error){ m.textContent = "No se pudo guardar: " + error.message; return; }
@@ -652,14 +709,14 @@ $("btnImp").onclick = () => window.print();
 $("btnHoy").onclick = () => {
   const h = hoyISO(), y = +h.slice(0,4);
   if(y !== S.anio || (+h.slice(5,7) <= 6 ? 1 : 2) !== S.sem){
-    S.anio = y; S.sem = +h.slice(5,7) <= 6 ? 1 : 2; pintarAnios(); cambioPeriodo(); return;
+    guardarConfigYa(S.anio).then(() => { S.anio = y; S.sem = +h.slice(5,7) <= 6 ? 1 : 2; E.sucio = false; pintarAnios(); return refrescar(); }); return;
   }
   const r = $("f-" + h); if(r) r.scrollIntoView({ block: "center" });
 };
 
 /* ===== Navegación ===== */
 function pintarAnios(){
-  const anios = []; for(let a = 2027; a <= 2040; a++) anios.push(a);
+  const anios = []; for(let a = PRIMER_ANIO; a <= 2040; a++) anios.push(a);
   if(!anios.includes(S.anio)) anios.unshift(S.anio);
   $("selAnio").innerHTML = anios.map(a => `<option>${a}</option>`).join(""); $("selAnio").value = S.anio;
   $("s1").setAttribute("aria-pressed", S.sem === 1); $("s2").setAttribute("aria-pressed", S.sem === 2);
@@ -667,10 +724,10 @@ function pintarAnios(){
 function todo(){ pintarEstado(); pintarBotonesAdm(); pintarTabla(); pintarBadge();
   $("lMias").hidden = !S.mi; $("btnInter").hidden = !S.mi; }
 async function refrescar(){ try{ await cargar(); todo(); }catch(e){ alert("No se pudieron cargar los datos: " + e.message); } }
-async function cambioPeriodo(){ E.sucio = false; pintarAnios(); await refrescar(); }
-$("selAnio").onchange = () => { S.anio = +$("selAnio").value; cambioPeriodo(); };
-$("s1").onclick = () => { S.sem = 1; pintarAnios(); todo(); };
-$("s2").onclick = () => { S.sem = 2; pintarAnios(); todo(); };
+async function cambioPeriodo(){ await guardarConfigYa(S.anio); E.sucio = false; pintarAnios(); await refrescar(); }
+$("selAnio").onchange = async () => { const ant = S.anio; await guardarConfigYa(ant); S.anio = +$("selAnio").value; E.sucio = false; pintarAnios(); await refrescar(); };
+$("s1").onclick = () => { S.sem = 1; pintarAnios(); aplicarDesde(); todo(); };
+$("s2").onclick = () => { S.sem = 2; pintarAnios(); aplicarDesde(); todo(); };
 $("soloMias").onchange = pintarTabla;
 
 function suscribir(){
@@ -694,7 +751,7 @@ async function entrar(user){
   const tag = $("rolTag"); tag.hidden = false;
   tag.textContent = p.rol === "admin" ? (p.puede_proyectar ? "Edición total · proyección" : "Edición") : "Solo lectura";
   const h = new Date(), y = h.getFullYear();
-  S.anio = Math.max(2027, y); S.sem = (S.anio === y && h.getMonth() >= 6) ? 2 : 1;
+  S.anio = Math.max(PRIMER_ANIO, y); S.sem = (S.anio === y && h.getMonth() >= 6) ? 2 : 1;
   pintarAnios();
   try{ await cargar(); }catch(e){ mostrarLogin("No se pudieron cargar los datos: " + e.message); return; }
   document.body.classList.remove("sinsesion");
