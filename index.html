@@ -82,8 +82,31 @@ input[type="date"]{width:auto}
 .noti .bar{margin-top:8px}
 main>*{min-width:0}
 @media (max-width:700px){.toolbar{grid-template-columns:minmax(0,1fr)}.acciones{justify-content:flex-start}.acciones button{flex:1 1 auto}}
-@media print{body{background:#fff}header .sesion,.toolbar,#panelAdmin,.leyenda .nop,.acciones,button,.modal,#estadoSem{display:none!important}.wrap{max-height:none;overflow:visible;border:0}
-  tr.feria td,tr.finde td,tr.feriado td{-webkit-print-color-adjust:exact;print-color-adjust:exact}}
+fieldset{border:1px solid var(--line);border-radius:6px;margin:0 0 12px;padding:8px 12px}
+legend{padding:0 6px;font-weight:600}
+table:not(.mas) .ex{display:none}
+.masbtn{padding:0 8px;min-width:2rem;font-weight:700;line-height:1.4}
+td.ex,th.ex{min-width:150px}
+.nw{white-space:nowrap}
+td.obs{white-space:pre-wrap}
+#impTitulo{display:none}
+.nota-imp{font-size:9px;color:#444;margin:2px 0 8px}
+@media print{
+  body{background:#fff;color:#000}
+  header,.toolbar,#panelAdmin,.acciones,button,.modal,#estadoSem,.acc,.masth{display:none!important}
+  main{padding:0;display:block}
+  section{border:0;padding:0}
+  .wrap{max-height:none;overflow:visible;border:0}
+  #impTitulo{display:block}
+  #impTitulo h1{font-size:18px;margin:0 0 2px}
+  thead th{position:static;box-shadow:none}
+  th,td{padding:3px 6px;font-size:11px}
+  .leyenda{font-size:9px}
+  body.imp-simple .ex{display:none!important}
+  body.imp-completo table .ex{display:table-cell!important}
+  tr{break-inside:avoid}
+  tr.feria td,tr.finde td,tr.feriado td,thead th{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+}
 </style>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script>
@@ -125,7 +148,8 @@ window.addEventListener("unhandledrejection", function(e){ var m=document.getEle
         <label style="display:flex;gap:6px;align-items:center;margin:0" id="lMias" hidden><input type="checkbox" id="soloMias" style="width:auto"> Solo mis guardias</label>
         <button class="ghost" id="btnHoy">Ir a hoy</button>
         <button class="ghost" id="btnCsv">Descargar CSV</button>
-        <button class="ghost" id="btnImp">Imprimir</button>
+        <button class="ghost" id="btnImpC" title="PDF con todas las columnas que ves, observaciones e intercambios incluidos">Imprimir / PDF completo</button>
+        <button class="ghost" id="btnImpS" title="PDF solo con Fecha, Día, Funcionario y Empleados">Imprimir / PDF simple</button>
       </div>
     </div>
     <div class="estado" id="estadoSem" style="margin-top:12px"></div>
@@ -133,6 +157,7 @@ window.addEventListener("unhandledrejection", function(e){ var m=document.getEle
 
 
   <section>
+    <div id="impTitulo"><h1 id="impH1"></h1><div class="nota-imp">Los intercambios posteriores de guardias que se realicen pueden modificar el listado actual.</div><div class="nota-imp" id="impSem"></div></div>
     <div class="leyenda" style="margin-bottom:10px">
       <span><i style="background:var(--c-feria)"></i>Feria (ordinaria y extraordinaria)</span>
       <span><i style="background:var(--c-fer)"></i>Feriado</span>
@@ -168,13 +193,19 @@ window.addEventListener("unhandledrejection", function(e){ var m=document.getEle
 <div class="modal" id="mDia" hidden>
   <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="mDiaT">
     <div class="modal-top"><h2 id="mDiaT">Editar día</h2><button class="del" data-cerrar aria-label="Cerrar">✕</button></div>
-    <div class="field"><label for="dF">Funcionario</label><select id="dF"></select></div>
-    <div class="row" style="display:grid;grid-template-columns:1fr 1fr;gap:12px">
-      <div class="field"><label for="dE1">Empleado 1</label><select id="dE1"></select></div>
-      <div class="field"><label for="dE2">Empleado 2</label><select id="dE2"></select></div>
-    </div>
-    <div class="field" id="dObsPrev"></div>
-    <div class="field"><label for="dObs">Observación (obligatoria para registrar el cambio)</label><textarea id="dObs" rows="3"></textarea></div>
+    <fieldset class="lista-f"><legend>Funcionario</legend>
+      <div class="field"><label for="dF">Funcionario de guardia</label><select id="dF"></select></div>
+      <div class="field" id="dObsPrevF"></div>
+      <div class="field"><label for="dObsF">Observación del cambio de funcionario (obligatoria si lo cambiás)</label><textarea id="dObsF" rows="2"></textarea></div>
+    </fieldset>
+    <fieldset class="lista-e"><legend>Empleados</legend>
+      <div class="row" style="display:grid;grid-template-columns:1fr 1fr;gap:12px">
+        <div class="field"><label for="dE1">Empleado 1</label><select id="dE1"></select></div>
+        <div class="field"><label for="dE2">Empleado 2</label><select id="dE2"></select></div>
+      </div>
+      <div class="field" id="dObsPrevE"></div>
+      <div class="field"><label for="dObsE">Observación del cambio de empleados (obligatoria si los cambiás)</label><textarea id="dObsE" rows="2"></textarea></div>
+    </fieldset>
     <div class="msg" id="dMsg" role="alert"></div>
     <div class="bar"><button id="dGuardar">Guardar cambio</button><button class="ghost" data-cerrar>Cancelar</button></div>
   </div>
@@ -201,8 +232,8 @@ window.addEventListener("unhandledrejection", function(e){ var m=document.getEle
 
 <script>
 /* ===== Configuración: completar con los datos del proyecto de Supabase ===== */
-const SUPABASE_URL = "https://nohiqhfgunxooslpizmt.supabase.co";
-const SUPABASE_KEY = "sb_publishable_E_8UgdFze_UmhsVR_11kEQ__9LQ3Wdf";
+const SUPABASE_URL = "https://TU-PROYECTO.supabase.co";
+const SUPABASE_KEY = "TU-CLAVE-PUBLICA";
 
 /*==PURO-INICIO==*/
 const DIAS = ["lunes","martes","miércoles","jueves","viernes","sábado","domingo"];
@@ -305,7 +336,7 @@ const msgConfig = () => errorConfig ? "Error de configuración: " + errorConfig 
 /* ===== Estado ===== */
 const S = {
   user: null, perfil: null, agentes: [], porId: {}, periodos: [], guardias: {}, dias: {}, feriados: {}, feriaExt: {},
-  interc: [], intDias: {}, cfg: null, anio: 2027, sem: 1, mi: null
+  interc: [], intDias: {}, cfg: null, anio: 2027, sem: 1, mi: null, obs: {}, mas: false
 };
 const E = { grupos: [], semana: [], finde: [], desde: {}, sucio: false, ver: 0 };
 let saliendo = false;
@@ -334,7 +365,7 @@ async function cargar(){
     traer(() => sb.from("feriados").select("fecha,nombre").order("fecha")),
     traer(() => sb.from("feria_extraordinaria").select("*").order("anio")),
     traer(() => sb.from("guardias").select("fecha,puesto,agente_id").gte("fecha", d1).lte("fecha", d2).order("fecha")),
-    traer(() => sb.from("guardias_dias").select("fecha,obs").gte("fecha", d1).lte("fecha", d2).order("fecha")),
+    traer(() => sb.from("guardias_obs").select("fecha,lista,obs").gte("fecha", d1).lte("fecha", d2).order("fecha")),
     traer(() => sb.from("intercambios").select("*").order("creado_en")),
     traer(() => sb.from("intercambio_dias").select("*").order("fecha"))
   ]);
@@ -343,7 +374,7 @@ async function cargar(){
   S.feriados = {}; fer.forEach(f => S.feriados[f.fecha] = f.nombre);
   S.feriaExt = {}; fx.forEach(f => S.feriaExt[f.anio] = { desde: f.desde, hasta: f.hasta });
   S.guardias = {}; gu.forEach(g => { (S.guardias[g.fecha] = S.guardias[g.fecha] || {})[g.puesto] = g.agente_id; });
-  S.dias = {}; gd.forEach(g => S.dias[g.fecha] = g.obs);
+  S.obs = {}; gd.forEach(g => { (S.obs[g.fecha] = S.obs[g.fecha] || {})[g.lista] = g.obs; });
   S.interc = ic; S.intDias = {}; idd.forEach(x => (S.intDias[x.intercambio_id] = S.intDias[x.intercambio_id] || []).push(x.fecha));
   S.mi = S.perfil ? S.perfil.agente_id : null;
   if(puedeProy()){
@@ -386,26 +417,47 @@ async function guardarConfigYa(anio){
 }
 
 /* ===== Reporte ===== */
+const fechaCorta = iso => new Date(iso).toLocaleDateString("es-AR", { day: "2-digit", month: "2-digit", year: "2-digit", timeZone: "America/Argentina/Buenos_Aires" });
+/* Intercambios aceptados por lista (F = funcionarios, E = empleados) y por fecha de guardia */
 function intercambiosPorFecha(){
-  const m = {};
+  const m = { F: {}, E: {} };
   S.interc.filter(i => i.estado === "aceptado").forEach(i => {
+    const l = i.categoria === "funcionario" ? "F" : i.categoria === "empleado" ? "E" : (S.porId[i.solicitante] && S.porId[i.solicitante].categoria === "funcionario" ? "F" : "E");
     (S.intDias[i.id] || []).forEach(f => {
-      (m[f] = m[f] || []).push(`solicitado: ${apeDe(i.solicitante)} - aceptado: ${apeDe(i.destinatario)}`);
+      (m[l][f] = m[l][f] || []).push(`solicitado: ${apeDe(i.solicitante)} - aceptado: ${apeDe(i.destinatario)} - realizado: ${i.resuelto_en ? fechaCorta(i.resuelto_en) : "—"}`);
     });
   });
   return m;
+}
+/* Listas que puede ver este usuario: administradores ambas; lectores solo la de su categoría */
+function listasVisibles(){
+  if(esAdmin()) return ["F", "E"];
+  const c = S.mi && S.porId[S.mi] ? S.porId[S.mi].categoria : null;
+  return c === "funcionario" ? ["F"] : c === "empleado" ? ["E"] : [];
+}
+const NOM_LISTA = { F: "funcionarios", E: "empleados" };
+function columnasExtra(){
+  const out = [];
+  listasVisibles().forEach(l => { out.push({ l, t: "obs", nombre: "Observaciones " + NOM_LISTA[l] }); out.push({ l, t: "ic", nombre: "Intercambios " + NOM_LISTA[l] }); });
+  return out;
 }
 function visibles(){ // fechas del semestre seleccionado
   const [d1, d2] = rangoSemestre(S.anio, S.sem);
   return diasRango(d1, d2);
 }
 function pintarTabla(){
-  const cols = ["Fecha","Día","Funcionario","Empleados","Observación inicial","Intercambios"];
-  $("encab").innerHTML = cols.map(c => `<th>${c}</th>`).join("") + (esAdmin() ? "<th></th>" : "");
+  const ex = columnasExtra();
+  $("tabla").classList.toggle("mas", S.mas && ex.length > 0);
+  const base = ["Fecha","Día","Funcionario","Empleados"];
+  $("encab").innerHTML = base.map(c => `<th>${c}</th>`).join("")
+    + (ex.length ? `<th class="masth"><button class="ghost masbtn" id="btnMas" aria-expanded="${S.mas}" title="${S.mas ? "Ocultar" : "Mostrar"} observaciones e intercambios" aria-label="${S.mas ? "Ocultar" : "Mostrar"} observaciones e intercambios">${S.mas ? "−" : "+"}</button></th>` : "")
+    + ex.map(c => `<th class="ex">${c.nombre}</th>`).join("")
+    + (esAdmin() ? '<th class="acc"></th>' : "");
+  const ncols = base.length + (ex.length ? 1 : 0) + ex.length + (esAdmin() ? 1 : 0);
   const per = periodo(S.anio, S.sem);
   const cuerpo = $("cuerpo");
   if(!per && !esAdmin()){
-    cuerpo.innerHTML = `<tr><td colspan="7" class="vacio">El listado de este semestre todavía no está disponible.</td></tr>`;
+    cuerpo.innerHTML = `<tr><td colspan="${ncols}" class="vacio">El listado de este semestre todavía no está disponible.</td></tr>`;
     return;
   }
   const ic = intercambiosPorFecha(), hoy = hoyISO();
@@ -419,16 +471,18 @@ function pintarTabla(){
     const yo = id => id && id === S.mi ? ' class="yo"' : "";
     const nm = id => id ? `<span${yo(id)}>${id === S.mi ? "<b>" + esc(apeDe(id)) + "</b>" : esc(apeDe(id))}</span>` : "—";
     const emp = [g.E1, g.E2].filter(Boolean).map(nm).join(" - ") || "—";
+    const celdas = ex.map(c => c.t === "obs"
+      ? `<td class="ex obs">${esc(((S.obs[f] || {})[c.l]) || "")}</td>`
+      : `<td class="ex ic">${(ic[c.l][f] || []).map(esc).join("<br>")}</td>`).join("");
     html += `<tr id="f-${f}" class="${cl}" data-f="${f}">` +
       `<td class="fe">${fmtCorta(f)}</td>` +
       `<td>${DIAS[w]}${S.feriados[f] ? `<span class="fname">${esc(S.feriados[f])}</span>` : ""}</td>` +
-      `<td>${nm(g.F)}</td><td>${emp}</td>` +
-      `<td class="obs">${esc(S.dias[f] || "")}</td>` +
-      `<td class="ic">${(ic[f] || []).map(esc).join("<br>")}</td>` +
-      (esAdmin() ? `<td><button class="mini" data-edit="${f}">Editar</button></td>` : "") + `</tr>`;
+      `<td class="nw">${nm(g.F)}</td><td class="nw">${emp}</td>` + (ex.length ? '<td class="masth"></td>' : "") + celdas +
+      (esAdmin() ? `<td class="acc"><button class="mini" data-edit="${f}">Editar</button></td>` : "") + `</tr>`;
   });
-  cuerpo.innerHTML = html || `<tr><td colspan="7" class="vacio">No tenés guardias en este semestre.</td></tr>`;
+  cuerpo.innerHTML = html || `<tr><td colspan="${ncols}" class="vacio">No tenés guardias en este semestre.</td></tr>`;
 }
+$("encab").addEventListener("click", e => { if(e.target.closest("#btnMas")){ S.mas = !S.mas; pintarTabla(); const b = $("btnMas"); if(b) b.focus(); } });
 function pintarEstado(){
   const per = periodo(S.anio, S.sem), el = $("estadoSem");
   el.className = "estado";
@@ -585,24 +639,29 @@ function abrirDia(f){
   diaEdit = f; const g = S.guardias[f] || {};
   $("mDiaT").textContent = `${DIAS[dow(f)]} ${fmtCorta(f)}`;
   const sinF = !g.F, sinE = !(g.E1 && g.E2);
-  // si el día no tiene esa parte, se puede cargar a mano (o dejar sin cargar)
+  // si el día no tiene esa lista, se puede cargar a mano (o dejar sin cargar)
   const opt = (cat, id, falta) => falta ? opcionesAg(cat, "").replace("— elegir —", "— sin cargar —") : opcionesAg(cat, id).replace(`<option value="">— elegir —</option>`, "");
   $("dF").innerHTML = opt("funcionario", g.F, sinF);
   $("dE1").innerHTML = opt("empleado", g.E1, sinE);
   $("dE2").innerHTML = opt("empleado", g.E2, sinE);
-  $("dF").disabled = $("dE1").disabled = $("dE2").disabled = false;
-  $("dObsPrev").innerHTML = S.dias[f] ? `<label>Observaciones anteriores</label><div class="mute">${esc(S.dias[f])}</div>` : "";
-  $("dObs").value = ""; $("dMsg").textContent = ""; $("mDia").hidden = false; $("dObs").focus();
+  const o = S.obs[f] || {};
+  $("dObsPrevF").innerHTML = o.F ? `<label>Observaciones anteriores (funcionarios)</label><div class="mute">${esc(o.F)}</div>` : "";
+  $("dObsPrevE").innerHTML = o.E ? `<label>Observaciones anteriores (empleados)</label><div class="mute">${esc(o.E)}</div>` : "";
+  $("dObsF").value = $("dObsE").value = ""; $("dMsg").textContent = ""; $("mDia").hidden = false; $("dF").focus();
 }
 $("cuerpo").addEventListener("click", e => { const b = e.target.closest("[data-edit]"); if(b) abrirDia(b.dataset.edit); });
 $("dGuardar").onclick = async () => {
-  const m = $("dMsg"), obs = $("dObs").value.trim();
-  if(!obs){ m.textContent = "Completá la observación para registrar el cambio."; return; }
+  const m = $("dMsg"), g = S.guardias[diaEdit] || {};
+  const of = $("dObsF").value.trim(), oe = $("dObsE").value.trim();
   if(!!$("dE1").value !== !!$("dE2").value){ m.textContent = "Elegí los dos empleados (o ninguno)."; return; }
   if($("dE1").value && $("dE1").value === $("dE2").value){ m.textContent = "Los dos empleados deben ser distintos."; return; }
-  if(!$("dF").value && !$("dE1").value){ m.textContent = "No elegiste a nadie."; return; }
+  const chF = !!$("dF").value && $("dF").value !== g.F;
+  const chE = !!$("dE1").value && ($("dE1").value !== g.E1 || $("dE2").value !== g.E2);
+  if(!chF && !chE){ m.textContent = "No cambiaste ningún agente."; return; }
+  if(chF && !of){ m.textContent = "Completá la observación del cambio de funcionario."; return; }
+  if(chE && !oe){ m.textContent = "Completá la observación del cambio de empleados."; return; }
   m.textContent = "Guardando…";
-  const { error } = await sb.rpc("guardias_modificar_dia", { p_fecha: diaEdit, p_f: $("dF").value || null, p_e1: $("dE1").value || null, p_e2: $("dE2").value || null, p_obs: obs });
+  const { error } = await sb.rpc("guardias_modificar_dia", { p_fecha: diaEdit, p_f: chF ? $("dF").value : null, p_e1: chE ? $("dE1").value : null, p_e2: chE ? $("dE2").value : null, p_obs_f: chF ? of : null, p_obs_e: chE ? oe : null });
   if(error){ m.textContent = "No se pudo guardar: " + error.message; return; }
   cerrar(); await refrescar();
 };
@@ -694,18 +753,35 @@ document.addEventListener("keydown", e => { if(e.key === "Escape") cerrar(); });
 
 /* ===== Exportar ===== */
 $("btnCsv").onclick = () => {
-  const ic = intercambiosPorFecha();
-  const filas = [["Fecha","Día","Funcionario","Empleados","Observación inicial","Intercambios"]];
+  const ic = intercambiosPorFecha(), ex = columnasExtra();
+  const filas = [["Fecha","Día","Funcionario","Empleados", ...ex.map(c => c.nombre)]];
   visibles().forEach(f => {
     const g = S.guardias[f]; if(!g) return;
-    filas.push([fmtCorta(f), DIAS[dow(f)], g.F ? apeDe(g.F) : "", [g.E1, g.E2].filter(Boolean).map(apeDe).join(" - "), S.dias[f] || "", (ic[f] || []).join(" / ")]);
+    filas.push([fmtCorta(f), DIAS[dow(f)], g.F ? apeDe(g.F) : "", [g.E1, g.E2].filter(Boolean).map(apeDe).join(" - "),
+      ...ex.map(c => c.t === "obs" ? ((S.obs[f] || {})[c.l] || "") : (ic[c.l][f] || []).join(" / "))]);
   });
   const txt = "﻿" + filas.map(r => r.map(c => `"${String(c).replace(/"/g, '""')}"`).join(";")).join("\n");
   const a = document.createElement("a");
   a.href = URL.createObjectURL(new Blob([txt], { type: "text/csv" }));
   a.download = `guardias-${S.anio}-S${S.sem}.csv`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
 };
-$("btnImp").onclick = () => window.print();
+/* Impresión / PDF: "completo" (todo lo que ve este usuario) o "simple" (Fecha, Día, Funcionario, Empleados).
+   Título "Guardias al dd/mm/aa" con la aclaración, en letra chica, de que los intercambios posteriores pueden modificar el listado. */
+function imprimir(modo){
+  const hoy = hoyISO(), corta = fmtCorta(hoy);
+  $("impH1").textContent = "Guardias al " + corta;
+  $("impSem").textContent = `${nombreSem(S.sem)} ${S.anio}`;
+  const tituloAnt = document.title; document.title = "Guardias al " + corta.replace(/\//g, "-");
+  document.body.classList.add("imp-" + modo);
+  const st = document.createElement("style"); st.id = "pageStyle";
+  st.textContent = modo === "completo" && columnasExtra().length > 2 ? "@page{size:A4 landscape;margin:12mm}" : "@page{size:A4;margin:12mm}";
+  document.head.appendChild(st);
+  const fin = () => { document.body.classList.remove("imp-completo", "imp-simple"); document.title = tituloAnt; st.remove(); window.removeEventListener("afterprint", fin); };
+  window.addEventListener("afterprint", fin);
+  setTimeout(() => window.print(), 50);
+}
+$("btnImpC").onclick = () => imprimir("completo");
+$("btnImpS").onclick = () => imprimir("simple");
 $("btnHoy").onclick = () => {
   const h = hoyISO(), y = +h.slice(0,4);
   if(y !== S.anio || (+h.slice(5,7) <= 6 ? 1 : 2) !== S.sem){
@@ -733,7 +809,7 @@ $("soloMias").onchange = pintarTabla;
 function suscribir(){
   let t = null; const prog = () => { clearTimeout(t); t = setTimeout(refrescar, 600); };
   let c = sb.channel("cambios_guardias");
-  ["guardias","guardias_dias","guardias_periodos","intercambios","intercambio_dias","feriados","feria_extraordinaria","agentes"].forEach(tb => {
+  ["guardias","guardias_obs","guardias_periodos","intercambios","intercambio_dias","feriados","feria_extraordinaria","agentes"].forEach(tb => {
     c = c.on("postgres_changes", { event: "*", schema: "public", table: tb }, prog);
   });
   c.subscribe();
