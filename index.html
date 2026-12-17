@@ -196,7 +196,7 @@ window.addEventListener("unhandledrejection", function(e){ var m=document.getEle
     <fieldset class="lista-f"><legend>Funcionario</legend>
       <div class="field"><label for="dF">Funcionario de guardia</label><select id="dF"></select></div>
       <div class="field" id="dObsPrevF"></div>
-      <div class="field"><label for="dObsF">Observación del cambio de funcionario (obligatoria si lo cambiás)</label><textarea id="dObsF" rows="2"></textarea></div>
+      <div class="field"><label for="dObsF" id="lObsF">Observación del cambio de funcionario</label><textarea id="dObsF" rows="2"></textarea></div>
     </fieldset>
     <fieldset class="lista-e"><legend>Empleados</legend>
       <div class="row" style="display:grid;grid-template-columns:1fr 1fr;gap:12px">
@@ -204,7 +204,7 @@ window.addEventListener("unhandledrejection", function(e){ var m=document.getEle
         <div class="field"><label for="dE2">Empleado 2</label><select id="dE2"></select></div>
       </div>
       <div class="field" id="dObsPrevE"></div>
-      <div class="field"><label for="dObsE">Observación del cambio de empleados (obligatoria si los cambiás)</label><textarea id="dObsE" rows="2"></textarea></div>
+      <div class="field"><label for="dObsE" id="lObsE">Observación del cambio de empleados</label><textarea id="dObsE" rows="2"></textarea></div>
     </fieldset>
     <div class="msg" id="dMsg" role="alert"></div>
     <div class="bar"><button id="dGuardar">Guardar cambio</button><button class="ghost" data-cerrar>Cancelar</button></div>
@@ -644,24 +644,52 @@ function abrirDia(f){
   $("dF").innerHTML = opt("funcionario", g.F, sinF);
   $("dE1").innerHTML = opt("empleado", g.E1, sinE);
   $("dE2").innerHTML = opt("empleado", g.E2, sinE);
-  const o = S.obs[f] || {};
-  $("dObsPrevF").innerHTML = o.F ? `<label>Observaciones anteriores (funcionarios)</label><div class="mute">${esc(o.F)}</div>` : "";
-  $("dObsPrevE").innerHTML = o.E ? `<label>Observaciones anteriores (empleados)</label><div class="mute">${esc(o.E)}</div>` : "";
-  $("dObsF").value = $("dObsE").value = ""; $("dMsg").textContent = ""; $("mDia").hidden = false; $("dF").focus();
+  const o = S.obs[f] || {}, borr = esBorrador(f);
+  if(borr){
+    // hasta confirmar la observación es única: se muestra para editarla y cada guardado la reemplaza
+    $("dObsPrevF").innerHTML = $("dObsPrevE").innerHTML = "";
+    $("dObsF").value = o.F || ""; $("dObsE").value = o.E || "";
+    $("lObsF").textContent = "Observación de funcionarios (única: cada edición la reemplaza hasta confirmar el listado)";
+    $("lObsE").textContent = "Observación de empleados (única: cada edición la reemplaza hasta confirmar el listado)";
+  }else{
+    $("dObsPrevF").innerHTML = o.F ? `<label>Observaciones anteriores (funcionarios)</label><div class="mute">${esc(o.F)}</div>` : "";
+    $("dObsPrevE").innerHTML = o.E ? `<label>Observaciones anteriores (empleados)</label><div class="mute">${esc(o.E)}</div>` : "";
+    $("dObsF").value = $("dObsE").value = "";
+    $("lObsF").textContent = "Observación del cambio de funcionario (se agrega a las anteriores; obligatoria si lo cambiás)";
+    $("lObsE").textContent = "Observación del cambio de empleados (se agrega a las anteriores; obligatoria si los cambiás)";
+  }
+  $("dMsg").textContent = ""; $("mDia").hidden = false; $("dF").focus();
 }
+// el semestre es borrador (o todavía no existe) hasta que se confirma
+function esBorrador(f){ const p = periodo(+f.slice(0, 4), +f.slice(5, 7) <= 6 ? 1 : 2); return !p || p.estado === "proyectado"; }
 $("cuerpo").addEventListener("click", e => { const b = e.target.closest("[data-edit]"); if(b) abrirDia(b.dataset.edit); });
 $("dGuardar").onclick = async () => {
-  const m = $("dMsg"), g = S.guardias[diaEdit] || {};
+  const m = $("dMsg"), g = S.guardias[diaEdit] || {}, ob = S.obs[diaEdit] || {}, borr = esBorrador(diaEdit);
   const of = $("dObsF").value.trim(), oe = $("dObsE").value.trim();
   if(!!$("dE1").value !== !!$("dE2").value){ m.textContent = "Elegí los dos empleados (o ninguno)."; return; }
   if($("dE1").value && $("dE1").value === $("dE2").value){ m.textContent = "Los dos empleados deben ser distintos."; return; }
   const chF = !!$("dF").value && $("dF").value !== g.F;
   const chE = !!$("dE1").value && ($("dE1").value !== g.E1 || $("dE2").value !== g.E2);
-  if(!chF && !chE){ m.textContent = "No cambiaste ningún agente."; return; }
-  if(chF && !of){ m.textContent = "Completá la observación del cambio de funcionario."; return; }
-  if(chE && !oe){ m.textContent = "Completá la observación del cambio de empleados."; return; }
+  let sF = null, sE = null;
+  if(chF){
+    if(!of){ m.textContent = "Completá la observación del cambio de funcionario."; return; }
+    if(borr && ob.F && of === ob.F){ m.textContent = "Actualizá la observación de funcionarios para que refleje este cambio."; return; }
+    sF = of;
+  }else if(borr && g.F && of !== (ob.F || "")){
+    if(!of){ m.textContent = "La observación de funcionarios no puede quedar vacía."; return; }
+    sF = of;
+  }
+  if(chE){
+    if(!oe){ m.textContent = "Completá la observación del cambio de empleados."; return; }
+    if(borr && ob.E && oe === ob.E){ m.textContent = "Actualizá la observación de empleados para que refleje este cambio."; return; }
+    sE = oe;
+  }else if(borr && g.E1 && oe !== (ob.E || "")){
+    if(!oe){ m.textContent = "La observación de empleados no puede quedar vacía."; return; }
+    sE = oe;
+  }
+  if(!chF && !chE && sF === null && sE === null){ m.textContent = "No hiciste ningún cambio."; return; }
   m.textContent = "Guardando…";
-  const { error } = await sb.rpc("guardias_modificar_dia", { p_fecha: diaEdit, p_f: chF ? $("dF").value : null, p_e1: chE ? $("dE1").value : null, p_e2: chE ? $("dE2").value : null, p_obs_f: chF ? of : null, p_obs_e: chE ? oe : null });
+  const { error } = await sb.rpc("guardias_modificar_dia", { p_fecha: diaEdit, p_f: chF ? $("dF").value : null, p_e1: chE ? $("dE1").value : null, p_e2: chE ? $("dE2").value : null, p_obs_f: sF, p_obs_e: sE });
   if(error){ m.textContent = "No se pudo guardar: " + error.message; return; }
   cerrar(); await refrescar();
 };
